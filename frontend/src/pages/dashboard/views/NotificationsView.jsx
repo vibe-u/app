@@ -258,7 +258,7 @@ const NotificationsView = () => {
               {item.type === "moderation_alert" ? (
                 <div className="friend_actions__dash">
                   <button className="button__dash" type="button" onClick={() => navigate("/dashboard/feed")}>
-                    Ir al feed
+                    Ir al Panel principal
                   </button>
                 </div>
               ) : null}

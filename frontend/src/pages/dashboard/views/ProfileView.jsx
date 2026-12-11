@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { PostCard } from "../UserDashboard";
 import { resolveAvatarUrl } from "../../../utils/mediaUrl";
 import { INTEREST_CATALOG, sanitizeInterests } from "../../../utils/interests";
 import { getSavedPosts, toggleSavedGroupPost } from "../../../Services/users";
+import ActualizarInfo from "../../../Actualizacion/ActualizarInfo";
 
 const ProfileView = () => {
   const navigate = useNavigate();
@@ -13,6 +16,7 @@ const ProfileView = () => {
   const [savedPosts, setSavedPosts] = useState([]);
   const [savedError, setSavedError] = useState("");
   const [profileError, setProfileError] = useState("");
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
 
   useEffect(() => {
     const fetchPerfil = async () => {
@@ -67,6 +71,7 @@ const ProfileView = () => {
 
   return (
     <section className="profile-view__dash">
+      <ToastContainer />
       {profileError ? <p className="saved-posts-error__dash" role="alert">{profileError}</p> : null}
       <section className="panel__dash profile__dash">
         <img
@@ -93,7 +98,7 @@ const ProfileView = () => {
             <button
               className="boton_editar"
               type="button"
-              onClick={() => navigate("/actualizar-info")}
+              onClick={() => setIsEditingProfile(true)}
               aria-label="Editar perfil"
               title="Editar perfil"
             >
@@ -153,6 +158,15 @@ const ProfileView = () => {
           ) : null}
         </div>
       </section>
+      {isEditingProfile ? (
+        <ActualizarInfo
+          onClose={() => setIsEditingProfile(false)}
+          onSuccess={() => toast.success("Información actualizada.")}
+          onSaved={(updatedProfile) => {
+            setPerfil((current) => ({ ...current, ...updatedProfile }));
+          }}
+        />
+      ) : null}
     </section>
   );
 };

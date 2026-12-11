@@ -5,6 +5,18 @@
   justify-content: center;
 }
 
+/* Reserve a compact icon slot so the unread count sits beside the chat glyph. */
+.chat-nav-link__dash .notif_icon_wrap {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.chat-nav-link__dash .notif_icon_wrap .notif_badge {
+  top: -8px;
+  right: -11px;
+}
+
 .notif_badge {
   position: absolute;
   top: -7px;

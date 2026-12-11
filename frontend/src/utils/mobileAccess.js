@@ -3,7 +3,7 @@ export const isMobileAccess = () => {
 
   const ua = window.navigator.userAgent || "";
   const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua);
-  const isSmallViewport = window.innerWidth <= 900;
+  const isSmallViewport = window.innerWidth <= 770;
 
   // Para pruebas locales, aceptamos también viewport pequeño.
   return isMobileUA || isSmallViewport;

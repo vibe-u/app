@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import AdminPagination from "../../components/AdminPagination";
 import "./Gautomatizacion.css";
+
+const PAGE_SIZE = 6;
 
 const Gautomatizacion = () => {
     const [reporte, setReporte] = useState([]);
     const [cargando, setCargando] = useState(false);
     const [error, setError] = useState("");
     const [generado, setGenerado] = useState(false);
+    const [page, setPage] = useState(1);
 
     const solicitarAutomatizacion = async () => {
         const token = localStorage.getItem("token");
@@ -30,6 +34,7 @@ const Gautomatizacion = () => {
 
             const data = await response.json();
             setReporte(Array.isArray(data.reporte) ? data.reporte : []);
+            setPage(1);
             setGenerado(true);
         } catch (err) {
             console.error("Error:", err);
@@ -54,6 +59,9 @@ const Gautomatizacion = () => {
             { grupos: 0, miembros: 0, publicaciones: 0 }
         );
     }, [reporte]);
+    const totalPages = Math.max(1, Math.ceil(reporte.length / PAGE_SIZE));
+    useEffect(() => setPage((current) => Math.min(current, totalPages)), [totalPages]);
+    const reportePagina = reporte.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     return (
         <section className="gauto-container">
@@ -108,7 +116,7 @@ const Gautomatizacion = () => {
             ) : null}
 
             <div className="gauto-grid">
-                {reporte.map((g, index) => (
+                {reportePagina.map((g, index) => (
                     <article className="gauto-card" key={`${g.grupo}-${index}`}>
                         <h3>{g.grupo || "Grupo"}</h3>
                         <dl className="gauto-rows">
@@ -128,6 +136,16 @@ const Gautomatizacion = () => {
                     </article>
                 ))}
             </div>
+            {generado && reporte.length > 0 ? (
+                <AdminPagination
+                    currentPage={page}
+                    totalItems={reporte.length}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={setPage}
+                    itemLabel="comunidades"
+                    ariaLabel="Paginación del reporte de automatización"
+                />
+            ) : null}
         </section>
     );
 };

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { FaBell, FaChartBar, FaHeart, FaPlus, FaRobot, FaSearch, FaUserShield, FaUsers } from "react-icons/fa";
+import { FaBell, FaHeart, FaPlus, FaSearch, FaUsers } from "react-icons/fa";
 import Sidebar from "../../components/Sidebar";
+import AdminIconNav from "../../components/AdminIconNav";
 import CreatePostView from "./views/CreatePostView";
 import storeNotifications from "../../context/storeNotifications";
 import NotifBadge from "../../components/notifications/NotifBadge";
@@ -22,12 +23,12 @@ import "../../components/reports/ReportContentButton.css";
 import "./Dashboard.css";
 
 const titleMap = {
-  "/dashboard/feed": "Feed",
+  "/dashboard/feed": "Panel",
   "/dashboard/chat": "Chat",
   "/dashboard/eventos": "Eventos U",
   "/dashboard/perfil": "Perfil",
   "/dashboard/notificaciones": "Notificaciones",
-  "/dashboard/ajustes": "Ajustes",
+  "/dashboard/micuenta": "Mi cuenta",
 };
 
 const subtitleMap = {
@@ -36,7 +37,7 @@ const subtitleMap = {
   "/dashboard/eventos": "Eventos y actividades del campus",
   "/dashboard/perfil": "Informacion visible de tu cuenta",
   "/dashboard/notificaciones": "Actividad y avisos",
-  "/dashboard/ajustes": "Configuracion rapida",
+  "/dashboard/micuenta": "Tu información y ajustes en un solo lugar",
 };
 
 const UserDashboard = () => {
@@ -56,11 +57,14 @@ const UserDashboard = () => {
   const [searchGroups, setSearchGroups] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [isCroppingPost, setIsCroppingPost] = useState(false);
   const [isMobileLayout, setIsMobileLayout] = useState(
     typeof window !== "undefined" ? window.innerWidth <= 770 : false
   );
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const unreadCount = storeNotifications((state) => state.unreadCount);
+  const isAdminAccountOrNotifications = isAdmin
+    && ["/dashboard/notificaciones", "/dashboard/micuenta"].includes(currentPath);
 
   useEffect(() => {
     const onResize = () => {
@@ -225,13 +229,18 @@ const UserDashboard = () => {
       <Sidebar />
 
       <main className="content__dash">
-        <header className="topbar__dash">
-          <div>
-            <h2>{title}</h2>
-            {!isMobileLayout ? <p>{subtitle}</p> : null}
-          </div>
-          <div className="actions__dash">
-            {isMobileLayout ? (
+        {(!isAdminAccountOrNotifications || isMobileLayout) ? (
+          <header className="topbar__dash">
+            {!isAdminAccountOrNotifications ? (
+            <div>
+              <h2>{title}</h2>
+              {!isMobileLayout ? <p>{subtitle}</p> : null}
+            </div>
+          ) : null}
+            <div className="actions__dash">
+            {isAdmin ? (
+              <AdminIconNav className="admin-dashboard-nav" />
+            ) : isMobileLayout ? (
               <>
                 <div className="mobile_actions__dash">
                   <button
@@ -244,84 +253,30 @@ const UserDashboard = () => {
                     <FaBell />
                     <NotifBadge count={unreadCount} />
                   </button>
-                  {!isAdmin ? (
-                    <button
-                      type="button"
-                      className="mobile_action_btn__dash"
-                      onClick={() => setShowMobileSearch((prev) => !prev)}
-                      aria-label="Buscar personas y grupos"
-                      title="Buscar"
-                    >
-                      <FaSearch />
-                    </button>
-                  ) : null}
-                  {isAdmin ? (
-                    <>
-                      <button
-                        type="button"
-                        className="mobile_action_btn__dash"
-                        onClick={() => navigate("/gusuarios")}
-                        aria-label="Gestion usuarios"
-                        title="Gestion usuarios"
-                      >
-                        <FaUserShield />
-                      </button>
-                      <button
-                        type="button"
-                        className="mobile_action_btn__dash"
-                        onClick={() => navigate("/gautomatizacion")}
-                        aria-label="Automatizacion"
-                        title="Automatizacion"
-                      >
-                        <FaChartBar />
-                      </button>
-                      <button
-                        type="button"
-                        className="mobile_action_btn__dash"
-                        onClick={() => navigate("/gmoderacion")}
-                        aria-label="Moderacion IA"
-                        title="Moderacion IA"
-                      >
-                        <FaRobot />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="mobile_action_btn__dash"
-                        onClick={() => navigate("/grupos")}
-                        aria-label="Ir a grupos"
-                        title="Grupos"
-                      >
-                        <FaUsers />
-                      </button>
-                      <button
-                        type="button"
-                        className="mobile_action_btn__dash"
-                        onClick={() => navigate("/matches")}
-                        aria-label="Ir a match"
-                        title="Match"
-                      >
-                        <FaHeart />
-                      </button>
-                      <button
-                        type="button"
-                        className="mobile_action_btn__dash"
-                        onClick={() => setShowCreateModal(true)}
-                        aria-label="Nueva publicacion"
-                        title="Nueva publicacion"
-                      >
-                        <FaPlus />
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    className="mobile_action_btn__dash"
+                    onClick={() => setShowMobileSearch((prev) => !prev)}
+                    aria-label="Buscar personas y grupos"
+                    title="Buscar"
+                  >
+                    <FaSearch />
+                  </button>
+                  <button type="button" className="mobile_action_btn__dash" onClick={() => navigate("/grupos")} aria-label="Ir a grupos" title="Grupos">
+                    <FaUsers />
+                  </button>
+                  <button type="button" className="mobile_action_btn__dash" onClick={() => navigate("/matches")} aria-label="Ir a match" title="Match">
+                    <FaHeart />
+                  </button>
+                  <button type="button" className="mobile_action_btn__dash" onClick={() => setShowCreateModal(true)} aria-label="Nueva publicación" title="Nueva publicación">
+                    <FaPlus />
+                  </button>
                 </div>
-                {!isAdmin && showMobileSearch ? renderSearchBox(true) : null}
+                {showMobileSearch ? renderSearchBox(true) : null}
               </>
             ) : (
               <>
-                {!isAdmin ? renderSearchBox() : null}
+                {renderSearchBox()}
                 <button
                   type="button"
                   className="topbar_bell__dash"
@@ -332,25 +287,32 @@ const UserDashboard = () => {
                   <FaBell />
                   <NotifBadge count={unreadCount} />
                 </button>
-                {isAdmin ? (
-                  <>
-                    <button className="topbar_admin_icon__dash" type="button" onClick={() => navigate("/gusuarios")} aria-label="Gestión de usuarios" title="Gestión de usuarios"><FaUserShield /></button>
-                    <button className="topbar_admin_icon__dash" type="button" onClick={() => navigate("/gautomatizacion")} aria-label="Automatización" title="Automatización"><FaChartBar /></button>
-                    <button className="topbar_admin_icon__dash" type="button" onClick={() => navigate("/gmoderacion")} aria-label="Moderación IA" title="Moderación IA"><FaRobot /></button>
-                  </>
-                ) : (
-                  <button className="button__dash new-post-trigger__dash" type="button" onClick={() => setShowCreateModal(true)}>Nueva publicacion</button>
-                )}
+                <button
+                  className="button__dash new-post-trigger__dash"
+                  type="button"
+                  onClick={() => setShowCreateModal(true)}
+                  aria-label="Nueva publicación"
+                  title="Nueva publicación"
+                >
+                  <FaPlus aria-hidden="true" />
+                </button>
               </>
             )}
-          </div>
-        </header>
+            </div>
+          </header>
+        ) : null}
 
         <Outlet />
       </main>
 
       {!isAdmin && showCreateModal ? (
-        <div className="create_modal_overlay__dash" role="dialog" aria-modal="true">
+        <div
+          className="create_modal_overlay__dash"
+          role="dialog"
+          aria-modal="true"
+          inert={isCroppingPost}
+          style={isCroppingPost ? { visibility: "hidden" } : undefined}
+        >
           <div className="create_modal__dash">
             <button
               type="button"
@@ -364,6 +326,7 @@ const UserDashboard = () => {
               asModal
               onClose={() => setShowCreateModal(false)}
               onPublished={() => navigate("/dashboard/feed")}
+              onCropStateChange={setIsCroppingPost}
             />
           </div>
         </div>
@@ -529,7 +492,9 @@ export const Feed = ({
         const res = await obtenerPosts(targetPostId
           ? { postId: targetPostId }
           : { page: 1, limit: 20 });
-        setPosts(Array.isArray(res.data) ? res.data : []);
+        setPosts(Array.isArray(res.data)
+          ? res.data.filter((post) => post?.moderation?.status !== "disabled")
+          : []);
         setLoadingPosts(false);
         return;
       } catch (error) {
@@ -549,8 +514,15 @@ export const Feed = ({
     const handlePostCreated = () => {
       cargarPostsConRetry();
     };
+    const handleWindowFocus = () => {
+      if (document.visibilityState === "visible") cargarPostsConRetry();
+    };
     window.addEventListener("dash:post-created", handlePostCreated);
-    return () => window.removeEventListener("dash:post-created", handlePostCreated);
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      window.removeEventListener("dash:post-created", handlePostCreated);
+      window.removeEventListener("focus", handleWindowFocus);
+    };
   }, [cargarPostsConRetry, refreshKey]);
 
   useEffect(() => {
@@ -565,7 +537,9 @@ export const Feed = ({
   const currentUserId = getTokenPayload(token)?.id || "";
 
   const replacePostInState = (updatedPost) => {
-    setPosts((prev) => prev.map((post) => (post._id === updatedPost._id ? updatedPost : post)));
+    setPosts((prev) => updatedPost?.moderation?.status === "disabled"
+      ? prev.filter((post) => post._id !== updatedPost._id)
+      : prev.map((post) => (post._id === updatedPost._id ? updatedPost : post)));
   };
 
   const handleLike = async (postId) => {

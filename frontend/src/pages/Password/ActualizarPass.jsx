@@ -89,7 +89,7 @@ const ChangePasswordForm = () => {
       setConfirmNewPassword("");
 
       setTimeout(() => {
-        navigate("/dashboard/ajustes");
+        navigate("/dashboard/micuenta");
       }, 1500);
 
     } catch (error) {
@@ -102,7 +102,7 @@ const ChangePasswordForm = () => {
     setOldPassword("");
     setNewPassword("");
     setConfirmNewPassword("");
-    navigate("/dashboard/ajustes");
+    navigate("/dashboard/micuenta");
   };
 
   return (
@@ -110,8 +110,8 @@ const ChangePasswordForm = () => {
       <ToastContainer />
       <div className="password-change-card">
 
-        <div style={{ cursor: 'pointer', textAlign: 'left', marginBottom: '15px' }} onClick={() => navigate("/dashboard/ajustes")}>
-          ← Volver a Ajustes
+        <div style={{ cursor: 'pointer', textAlign: 'left', marginBottom: '15px' }} onClick={() => navigate("/dashboard/micuenta")}>
+          ← Volver a Mi cuenta
         </div>
 
         <h2 className="main-username-title">{username}</h2>

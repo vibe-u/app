@@ -58,6 +58,24 @@
   color: #fff;
 }
 
+.interest-chip--with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.interest-chip--with-icon > svg {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+}
+
+.interest-chip--with-icon > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (min-width: 560px) {
   .interest-chips__row {
     grid-template-columns: repeat(3, minmax(0, 1fr));

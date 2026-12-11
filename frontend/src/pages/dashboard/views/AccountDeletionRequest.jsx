@@ -19,6 +19,7 @@ export default function AccountDeletionRequest() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [rejectionDismissed, setRejectionDismissed] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
 
   const loadRequest = async () => {
     try {
@@ -79,8 +80,17 @@ export default function AccountDeletionRequest() {
 
   return (
     <section className="account-deletion-card">
-      <h4>Solicitud de eliminación de cuenta</h4>
-      <p>Un administrador revisará la solicitud y el motivo antes de eliminar la cuenta.</p>
+      <div className="account-deletion-card-heading">
+        <div className="account-deletion-card-copy">
+          <h4>Eliminar cuenta</h4>
+          <p>Un administrador revisará tu solicitud.</p>
+        </div>
+        {!loading && request?.status !== "pendiente" ? (
+          <button type="button" className="account-deletion-request-toggle" onClick={() => setRequestOpen((open) => !open)}>
+            {requestOpen ? "Cancelar" : "Solicitar"}
+          </button>
+        ) : null}
+      </div>
       {loading ? <p>Consultando estado...</p> : null}
       {error ? <p className="account-deletion-error" role="alert">{error}</p> : null}
       {notice ? <p className="account-deletion-notice" role="status">{notice}</p> : null}
@@ -108,7 +118,7 @@ export default function AccountDeletionRequest() {
           <p>Puedes enviar una nueva solicitud con más información.</p>
         </div>
       ) : null}
-      {!loading && request?.status !== "pendiente" ? (
+      {!loading && request?.status !== "pendiente" && requestOpen ? (
         <form onSubmit={submitRequest}>
           <label className="account-deletion-confirm" htmlFor="account-deletion-confirmed">
               <span>Confirmo que deseo solicitar la eliminación de mi cuenta.</span>

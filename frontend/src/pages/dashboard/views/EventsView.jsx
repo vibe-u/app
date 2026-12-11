@@ -52,6 +52,7 @@ const EventsView = () => {
   const [openMenuEventId, setOpenMenuEventId] = useState(null);
   const [editingEventId, setEditingEventId] = useState("");
   const [form, setForm] = useState(emptyForm);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [coverPreview, setCoverPreview] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const token = localStorage.getItem("token");
@@ -119,6 +120,21 @@ const EventsView = () => {
 
   const handleCreateEvent = async (e) => {
     e.preventDefault();
+    const nextFieldErrors = {};
+    if (!form.nombreEvento.trim()) nextFieldErrors.nombreEvento = "Escribe el nombre del evento.";
+    if (!form.fechaHora) {
+      nextFieldErrors.fechaHora = "Selecciona la fecha y hora del evento.";
+    } else if (!Number.isFinite(Date.parse(form.fechaHora)) || Date.parse(form.fechaHora) <= Date.now()) {
+      nextFieldErrors.fechaHora = "La fecha y hora debe ser futura.";
+    }
+    if (!form.lugar.trim()) nextFieldErrors.lugar = "Escribe el lugar del evento.";
+    if (!form.descripcionEvento.trim()) nextFieldErrors.descripcionEvento = "Agrega una descripción del evento.";
+    if (form.costo !== "" && (!/^\d+(?:\.\d{1,2})?$/.test(String(form.costo)) || Number(form.costo) < 0)) {
+      nextFieldErrors.costo = "El costo debe ser un número igual o mayor que cero.";
+    }
+    setFieldErrors(nextFieldErrors);
+    if (Object.keys(nextFieldErrors).length) return;
+
     try {
       setSubmitting(true);
       setError("");
@@ -208,6 +224,11 @@ const EventsView = () => {
       costo: event.costo || "",
       tags: sanitizeInterests(event.tags),
     });
+    setFieldErrors(
+      new Date(event.fechaHora).getTime() <= Date.now()
+        ? { fechaHora: "La fecha y hora debe ser futura." }
+        : {},
+    );
     setCoverPreview(event.portada || "");
     setShowCreateModal(true);
   };
@@ -285,7 +306,7 @@ const EventsView = () => {
     <section className="panel__dash">
       <div className="events_head_custom__dash">
         <h3>Eventos U</h3>
-        <button className="button__dash" type="button" onClick={() => setShowCreateModal(true)}>
+        <button className="button__dash" type="button" onClick={() => { setFieldErrors({}); setShowCreateModal(true); }}>
           Publicar evento
         </button>
       </div>
@@ -334,9 +355,12 @@ const EventsView = () => {
               <input
                 className="input__dash"
                 placeholder="Nombre del evento"
+                aria-label="Nombre del evento"
+                aria-invalid={Boolean(fieldErrors.nombreEvento)}
                 value={form.nombreEvento}
-                onChange={(e) => setForm((prev) => ({ ...prev, nombreEvento: e.target.value }))}
+                onChange={(e) => { setForm((prev) => ({ ...prev, nombreEvento: e.target.value })); setFieldErrors((prev) => ({ ...prev, nombreEvento: "" })); }}
               />
+              {fieldErrors.nombreEvento ? <small className="event-field-error__dash" role="alert">{fieldErrors.nombreEvento}</small> : null}
               <input
                 className="input__dash"
                 type="file"
@@ -349,28 +373,50 @@ const EventsView = () => {
               <input
                 className="input__dash"
                 type="datetime-local"
+                aria-label="Fecha y hora del evento"
+                aria-invalid={Boolean(fieldErrors.fechaHora)}
+                aria-describedby={fieldErrors.fechaHora ? "event-date-error" : undefined}
+                min={toDateTimeLocalValue(now)}
                 value={form.fechaHora}
-                onChange={(e) => setForm((prev) => ({ ...prev, fechaHora: e.target.value }))}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setForm((prev) => ({ ...prev, fechaHora: value }));
+                  setFieldErrors((prev) => ({ ...prev, fechaHora: value && Date.parse(value) <= Date.now() ? "La fecha y hora debe ser futura." : "" }));
+                }}
               />
+              {fieldErrors.fechaHora ? <small id="event-date-error" className="event-field-error__dash" role="alert">{fieldErrors.fechaHora}</small> : null}
               <input
                 className="input__dash"
                 placeholder="Lugar"
+                aria-label="Lugar del evento"
+                aria-invalid={Boolean(fieldErrors.lugar)}
                 value={form.lugar}
-                onChange={(e) => setForm((prev) => ({ ...prev, lugar: e.target.value }))}
+                onChange={(e) => { setForm((prev) => ({ ...prev, lugar: e.target.value })); setFieldErrors((prev) => ({ ...prev, lugar: "" })); }}
               />
+              {fieldErrors.lugar ? <small className="event-field-error__dash" role="alert">{fieldErrors.lugar}</small> : null}
               <textarea
                 className="textarea__dash"
                 rows={4}
                 placeholder="Descripcion del evento"
+                aria-label="Descripción del evento"
+                aria-invalid={Boolean(fieldErrors.descripcionEvento)}
                 value={form.descripcionEvento}
-                onChange={(e) => setForm((prev) => ({ ...prev, descripcionEvento: e.target.value }))}
+                onChange={(e) => { setForm((prev) => ({ ...prev, descripcionEvento: e.target.value })); setFieldErrors((prev) => ({ ...prev, descripcionEvento: "" })); }}
               />
+              {fieldErrors.descripcionEvento ? <small className="event-field-error__dash" role="alert">{fieldErrors.descripcionEvento}</small> : null}
               <input
                 className="input__dash"
+                type="number"
+                min="0"
+                step="0.01"
                 placeholder="Costo"
+                aria-label="Costo opcional"
+                aria-invalid={Boolean(fieldErrors.costo)}
+                aria-describedby={fieldErrors.costo ? "event-cost-error" : undefined}
                 value={form.costo}
-                onChange={(e) => setForm((prev) => ({ ...prev, costo: e.target.value }))}
+                onChange={(e) => { setForm((prev) => ({ ...prev, costo: e.target.value })); setFieldErrors((prev) => ({ ...prev, costo: "" })); }}
               />
+              {fieldErrors.costo ? <small id="event-cost-error" className="event-field-error__dash" role="alert">{fieldErrors.costo}</small> : null}
               <InterestChips
                 value={form.tags}
                 onChange={(tags) => setForm((prev) => ({ ...prev, tags }))}
@@ -385,6 +431,7 @@ const EventsView = () => {
                     setShowCreateModal(false);
                     setEditingEventId("");
                     setForm(emptyForm);
+                    setFieldErrors({});
                     setCoverPreview("");
                   }}
                 >

@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { getPendingContentReports, reviewContentReport } from "../../Services/admin";
+import AdminPagination from "../../components/AdminPagination";
+
+const PAGE_SIZE = 6;
 
 export default function ReportQueue() {
   const [reports, setReports] = useState([]);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [page, setPage] = useState(1);
 
   const load = async () => {
     try {
@@ -19,6 +23,10 @@ export default function ReportQueue() {
   useEffect(() => {
     load();
   }, []);
+
+  const totalPages = Math.max(1, Math.ceil(reports.length / PAGE_SIZE));
+  useEffect(() => setPage((current) => Math.min(current, totalPages)), [totalPages]);
+  const pageReports = reports.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const review = async (report, status) => {
     try {
@@ -45,7 +53,7 @@ export default function ReportQueue() {
       {error ? <p className="admin-request-error" role="alert">{error}</p> : null}
       {!reports.length ? <p>No hay reportes pendientes.</p> : null}
       <div className="admin-request-list">
-        {reports.map((report) => (
+        {pageReports.map((report) => (
           <article className="admin-request-card" key={report._id}>
             <div className="admin-request-meta">
               <strong>{report.targetName || "Publicación"}</strong>
@@ -66,6 +74,16 @@ export default function ReportQueue() {
           </article>
         ))}
       </div>
+      {reports.length > 0 ? (
+        <AdminPagination
+          currentPage={page}
+          totalItems={reports.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="reportes"
+          ariaLabel="Paginación de reportes pendientes"
+        />
+      ) : null}
     </section>
   );
 }

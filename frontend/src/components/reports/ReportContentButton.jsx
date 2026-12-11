@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export default function ReportContentButton({ onReport, className = "", label = "Reportar" }) {
+  const panelId = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,13 +27,19 @@ export default function ReportContentButton({ onReport, className = "", label = 
 
   return (
     <div className={`report-control ${className}`}>
-      <button type="button" className="report-trigger" onClick={() => { setOpen((value) => !value); setError(""); }}>
+      <button
+        type="button"
+        className="report-trigger"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => { setOpen((value) => !value); setError(""); }}
+      >
         {label}
       </button>
       {success ? <p className="report-success" role="status">{success}</p> : null}
       {error ? <p className="report-error" role="alert">{error}</p> : null}
       {open ? (
-        <form className="report-form" onSubmit={submit}>
+        <form id={panelId} className="report-form" onSubmit={submit}>
           <label>
             Motivo del reporte
             <textarea
@@ -46,8 +53,8 @@ export default function ReportContentButton({ onReport, className = "", label = 
             />
           </label>
           <div className="report-form-actions">
-            <button type="button" onClick={() => setOpen(false)} disabled={busy}>Cancelar</button>
-            <button type="submit" disabled={busy || reason.trim().length < 10}>
+            <button type="button" className="report-cancel" onClick={() => setOpen(false)} disabled={busy}>Cancelar</button>
+            <button type="submit" className="report-submit" disabled={busy || reason.trim().length < 10}>
               {busy ? "Enviando..." : "Enviar reporte"}
             </button>
           </div>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { getPendingDeletionRequests, reviewDeletionRequest } from "../../Services/admin";
 import ConfirmActionModal from "../../components/ConfirmActionModal";
+import AdminPagination from "../../components/AdminPagination";
+
+const PAGE_SIZE = 6;
 
 export default function DeletionRequestQueue() {
   const [requests, setRequests] = useState([]);
@@ -8,6 +11,7 @@ export default function DeletionRequestQueue() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [approvalRequest, setApprovalRequest] = useState(null);
+  const [page, setPage] = useState(1);
 
   const load = async () => {
     try {
@@ -22,6 +26,10 @@ export default function DeletionRequestQueue() {
   useEffect(() => {
     load();
   }, []);
+
+  const totalPages = Math.max(1, Math.ceil(requests.length / PAGE_SIZE));
+  useEffect(() => setPage((current) => Math.min(current, totalPages)), [totalPages]);
+  const pageRequests = requests.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const review = async (request, status) => {
     try {
@@ -56,7 +64,7 @@ export default function DeletionRequestQueue() {
       {error ? <p className="admin-request-error" role="alert">{error}</p> : null}
       {!requests.length ? <p>No hay solicitudes pendientes.</p> : null}
       <div className="admin-request-list">
-        {requests.map((request) => (
+        {pageRequests.map((request) => (
           <article className="admin-request-card" key={request._id}>
             <div className="admin-request-meta">
               <strong>{request.userName}</strong>
@@ -84,6 +92,16 @@ export default function DeletionRequestQueue() {
           </article>
         ))}
       </div>
+      {requests.length > 0 ? (
+        <AdminPagination
+          currentPage={page}
+          totalItems={requests.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="solicitudes"
+          ariaLabel="Paginación de solicitudes de eliminación"
+        />
+      ) : null}
       {approvalRequest ? (
         <ConfirmActionModal
           title="Confirmar Eliminación"

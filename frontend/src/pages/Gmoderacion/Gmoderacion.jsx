@@ -6,6 +6,7 @@ import {
   runModerationAiBatch,
   runModerationAiSingle,
 } from "../../Services/admin";
+import AdminPagination from "../../components/AdminPagination";
 import { resolveUploadUrl } from "../../utils/mediaUrl";
 import "./Gmoderacion.css";
 
@@ -19,6 +20,7 @@ const verdictMap = {
   apto: "Apto",
   no_apto: "No apto",
 };
+const PAGE_SIZE = 6;
 
 const Gmoderacion = () => {
   const [posts, setPosts] = useState([]);
@@ -26,6 +28,7 @@ const Gmoderacion = () => {
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
+  const [page, setPage] = useState(1);
   const [reasonModal, setReasonModal] = useState({
     open: false,
     postId: null,
@@ -50,9 +53,15 @@ const Gmoderacion = () => {
   }, []);
 
   const filtered = useMemo(() => {
-    if (filter === "all") return posts;
+    if (filter === "all") {
+      return posts.filter((post) => post?.moderation?.status !== "disabled");
+    }
     return posts.filter((post) => post?.moderation?.status === filter);
   }, [posts, filter]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  useEffect(() => setPage(1), [filter]);
+  useEffect(() => setPage((current) => Math.min(current, totalPages)), [totalPages]);
+  const pagePosts = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleAnalyzeAll = async () => {
     try {
@@ -140,7 +149,7 @@ const Gmoderacion = () => {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          <option value="all">Todas</option>
+          <option value="all">Activas y observadas</option>
           <option value="active">Activas</option>
           <option value="flagged">Observadas</option>
           <option value="disabled">Desactivadas</option>
@@ -152,7 +161,7 @@ const Gmoderacion = () => {
 
       <div className="gmod-list">
         {!loading && !filtered.length ? <p className="gmod-empty">No hay publicaciones para este filtro.</p> : null}
-        {filtered.map((post) => {
+        {pagePosts.map((post) => {
           const media = post?.imagen
             ? resolveUploadUrl(post.imagen, "posts")
             : post?.video
@@ -210,6 +219,17 @@ const Gmoderacion = () => {
           );
         })}
       </div>
+
+      {!loading && filtered.length > 0 ? (
+        <AdminPagination
+          currentPage={page}
+          totalItems={filtered.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="publicaciones"
+          ariaLabel="Paginación de publicaciones moderadas"
+        />
+      ) : null}
 
       {reasonModal.open ? (
         <div className="gmod-modal-overlay" role="dialog" aria-modal="true">

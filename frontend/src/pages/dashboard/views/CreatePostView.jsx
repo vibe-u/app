@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
 import { crearPost, subirMediaPost } from "../../../Services/posts";
 import { getCroppedImg } from "../../../utils/cropImage";
@@ -39,9 +40,11 @@ const getUploadErrorMessage = (err) => {
   return msg || "No se pudo adjuntar el archivo. Intenta nuevamente.";
 };
 
-const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
+const CreatePostView = ({ asModal = false, onClose, onPublished, onCropStateChange }) => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const uploadLockRef = useRef(false);
+  const cropActionLockRef = useRef(false);
   const [texto, setTexto] = useState("");
   const [imagen, setImagen] = useState("");
   const [video, setVideo] = useState("");
@@ -58,14 +61,30 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const [cropProcessing, setCropProcessing] = useState(false);
 
   const mediaType = video ? "video" : imagen ? "image" : "";
   const currentStep = uploading ? 2 : mediaType ? 3 : 1;
+  const cropBusy = uploading || cropProcessing;
   const canPublish = Boolean(texto.trim() || imagen || video) && !loading && !uploading;
 
-  const uploadFileToServer = async (file) => {
+  useEffect(() => {
+    onCropStateChange?.(cropOpen);
+  }, [cropOpen, onCropStateChange]);
+
+  useEffect(() => {
+    if (!cropOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [cropOpen]);
+
+  const uploadFileToServer = useCallback(async (file) => {
     const token = localStorage.getItem("token");
-    if (!token || !file) return;
+    if (!token || !file || uploadLockRef.current) return false;
+    uploadLockRef.current = true;
     setUploading(true);
     setUploadProgress(0);
     setError("");
@@ -80,13 +99,16 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
       }
       setUploadProgress(100);
       setSelectedFileName(file.name || "");
+      return true;
     } catch (err) {
       setError(getUploadErrorMessage(err));
       setSelectedFileName("");
+      return false;
     } finally {
       setUploading(false);
+      uploadLockRef.current = false;
     }
-  };
+  }, []);
 
   const validateFile = async (file) => {
     if (!file) return { ok: false, message: "No se selecciono archivo." };
@@ -135,6 +157,7 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
       setCrop({ x: 0, y: 0 });
       setZoom(1);
       setRotation(0);
+      setCroppedAreaPixels(null);
       setImageToCrop(fileToObjectUrl(file));
       setCropOpen(true);
       return;
@@ -148,8 +171,12 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
   }, []);
 
   const handleConfirmCrop = useCallback(async () => {
+    if (cropActionLockRef.current || uploading) return;
+    cropActionLockRef.current = true;
+    setCropProcessing(true);
     try {
       if (!imageToCrop || !croppedAreaPixels) return;
+      setError("");
       const croppedBlob = await getCroppedImg(imageToCrop, croppedAreaPixels, rotation);
       if (!croppedBlob) {
         setError("No se pudo recortar la imagen.");
@@ -158,19 +185,29 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
       const croppedFile = new File([croppedBlob], `recorte-${Date.now()}.jpg`, {
         type: "image/jpeg",
       });
-      await uploadFileToServer(croppedFile);
+      const uploaded = await uploadFileToServer(croppedFile);
+      if (!uploaded) {
+        setError((currentError) => currentError || "No se pudo subir la imagen. Intenta nuevamente.");
+        return;
+      }
       setCropOpen(false);
       URL.revokeObjectURL(imageToCrop);
       setImageToCrop("");
     } catch {
       setError("No se pudo recortar la imagen.");
+    } finally {
+      cropActionLockRef.current = false;
+      setCropProcessing(false);
     }
-  }, [imageToCrop, croppedAreaPixels, rotation]);
+  }, [imageToCrop, croppedAreaPixels, rotation, uploadFileToServer, uploading]);
 
   const closeCrop = () => {
+    if (uploading || cropProcessing) return;
     if (imageToCrop) URL.revokeObjectURL(imageToCrop);
     setImageToCrop("");
     setCropOpen(false);
+    setCroppedAreaPixels(null);
+    setError("");
   };
 
   const handleDrop = async (e) => {
@@ -213,7 +250,7 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
   };
 
   return (
-    <section className="panel__dash">
+    <section className="panel__dash" inert={cropOpen}>
       <h3>Crear publicacion</h3>
       <div className="publish_steps__dash">
         <span className={`publish_step__dash ${currentStep >= 1 ? "publish_step_active__dash" : ""}`}>
@@ -264,7 +301,11 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
             className="input__dash hidden_input__dash"
             type="file"
             accept="image/*,video/*"
-            onChange={(e) => handleSelectFile(e.target.files?.[0])}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) handleSelectFile(file);
+            }}
           />
         </div>
 
@@ -324,56 +365,162 @@ const CreatePostView = ({ asModal = false, onClose, onPublished }) => {
         </div>
       </form>
 
-      {cropOpen ? (
+      {cropOpen ? createPortal(
         <div className="crop_modal_overlay__dash">
-          <div className="crop_modal__dash">
-            <h4>Recorta tu imagen</h4>
-            <div className="crop_area__dash">
-              <Cropper
-                image={imageToCrop}
-                crop={crop}
-                zoom={zoom}
-                rotation={rotation}
-                aspect={9 / 16}
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onRotationChange={setRotation}
-                onCropComplete={onCropComplete}
-                objectFit="contain"
-              />
+          <div
+            className={`crop_modal__dash${cropBusy ? " crop_modal_busy__dash" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="crop-title__dash"
+            aria-busy={cropBusy}
+          >
+            <div className="crop_preview__dash">
+              <div className="crop_area__dash">
+                <Cropper
+                  image={imageToCrop}
+                  crop={crop}
+                  zoom={zoom}
+                  rotation={rotation}
+                  aspect={9 / 16}
+                  onCropChange={setCrop}
+                  onZoomChange={setZoom}
+                  onRotationChange={setRotation}
+                  onCropComplete={onCropComplete}
+                  objectFit="contain"
+                />
+              </div>
             </div>
-            <div className="crop_controls__dash">
-              <label>Zoom</label>
-              <input
-                className="input__dash"
-                type="range"
-                min="1"
-                max="3"
-                step="0.1"
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-              />
-              <label>Rotacion</label>
-              <input
-                className="input__dash"
-                type="range"
-                min="0"
-                max="360"
-                step="1"
-                value={rotation}
-                onChange={(e) => setRotation(Number(e.target.value))}
-              />
-            </div>
-            <div className="confirm_modal_actions__dash">
-              <button className="button__dash" type="button" onClick={closeCrop}>
-                Cancelar
-              </button>
-              <button className="button__dash" type="button" onClick={handleConfirmCrop}>
-                Recortar y usar
-              </button>
-            </div>
+
+            <section className="crop_side__dash">
+              <header className="crop_header__dash">
+                <button className="crop_back__dash" type="button" onClick={closeCrop} disabled={cropBusy} aria-label="Volver">
+                  <span aria-hidden="true">←</span>
+                </button>
+                <h4 id="crop-title__dash">Recorta tu imagen</h4>
+                <button className="crop_close__dash" type="button" onClick={closeCrop} disabled={cropBusy} aria-label="Cerrar recorte">
+                  <span aria-hidden="true">×</span>
+                </button>
+              </header>
+
+              <p className="crop_instruction__dash">Arrastra la foto para encuadrarla. Formato vertical 9:16.</p>
+
+              <div className="crop_controls__dash">
+                <div className="crop_control_group__dash">
+                  <div className="crop_control_heading__dash">
+                    <label htmlFor="crop-zoom__dash">Zoom</label>
+                    <output htmlFor="crop-zoom__dash">{zoom.toFixed(1)}x</output>
+                  </div>
+                  <div className="crop_adjust_row__dash">
+                    <button
+                      className="crop_step_button__dash"
+                      type="button"
+                      onClick={() => setZoom((value) => Math.max(1, Number((value - 0.1).toFixed(1))))}
+                      disabled={cropBusy || zoom <= 1}
+                      aria-label="Reducir zoom"
+                    >−</button>
+                    <input
+                      id="crop-zoom__dash"
+                      className="crop_range__dash"
+                      type="range"
+                      min="1"
+                      max="3"
+                      step="0.1"
+                      value={zoom}
+                      onChange={(e) => setZoom(Number(e.target.value))}
+                      disabled={cropBusy}
+                    />
+                    <button
+                      className="crop_step_button__dash"
+                      type="button"
+                      onClick={() => setZoom((value) => Math.min(3, Number((value + 0.1).toFixed(1))))}
+                      disabled={cropBusy || zoom >= 3}
+                      aria-label="Aumentar zoom"
+                    >+</button>
+                  </div>
+                </div>
+
+                <div className="crop_control_group__dash">
+                  <div className="crop_control_heading__dash">
+                    <label htmlFor="crop-rotation__dash">Rotación</label>
+                    <output htmlFor="crop-rotation__dash">{rotation}°</output>
+                  </div>
+                  <div className="crop_adjust_row__dash">
+                    <button
+                      className="crop_step_button__dash"
+                      type="button"
+                      onClick={() => setRotation((value) => Math.max(0, value - 1))}
+                      disabled={cropBusy || rotation <= 0}
+                      aria-label="Reducir rotación"
+                    >−</button>
+                    <input
+                      id="crop-rotation__dash"
+                      className="crop_range__dash"
+                      type="range"
+                      min="0"
+                      max="360"
+                      step="1"
+                      value={rotation}
+                      onChange={(e) => setRotation(Number(e.target.value))}
+                      disabled={cropBusy}
+                    />
+                    <button
+                      className="crop_step_button__dash"
+                      type="button"
+                      onClick={() => setRotation((value) => Math.min(360, value + 1))}
+                      disabled={cropBusy || rotation >= 360}
+                      aria-label="Aumentar rotación"
+                    >+</button>
+                  </div>
+                </div>
+
+                <div className="crop_utility_actions__dash">
+                  <button
+                    className="crop_secondary_button__dash"
+                    type="button"
+                    onClick={() => setRotation((value) => (value >= 270 ? 0 : Math.min(360, value + 90)))}
+                    disabled={cropBusy}
+                  >↻ Girar 90°</button>
+                  <button
+                    className="crop_secondary_button__dash"
+                    type="button"
+                    onClick={() => {
+                      setCrop({ x: 0, y: 0 });
+                      setZoom(1);
+                      setRotation(0);
+                      setCroppedAreaPixels(null);
+                      setError("");
+                    }}
+                    disabled={cropBusy}
+                  >Restablecer</button>
+                </div>
+                {error ? <p className="crop_error__dash" role="alert">{error}</p> : null}
+                {uploading ? (
+                  <div className="crop_upload_progress__dash" aria-live="polite">
+                    <p>Subiendo… {uploadProgress}%</p>
+                    <div role="progressbar" aria-label="Progreso de subida" aria-valuemin="0" aria-valuemax="100" aria-valuenow={uploadProgress}>
+                      <span style={{ width: `${uploadProgress}%` }} />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="crop_actions__dash">
+                <button className="crop_cancel_button__dash" type="button" onClick={closeCrop} disabled={cropBusy}>
+                  Cancelar
+                </button>
+                <button
+                  className="crop_submit_button__dash"
+                  type="button"
+                  onClick={handleConfirmCrop}
+                  disabled={cropBusy || !croppedAreaPixels}
+                >
+                  {cropBusy ? "Procesando…" : "Recortar y usar"}
+                </button>
+              </div>
+            </section>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </section>
   );

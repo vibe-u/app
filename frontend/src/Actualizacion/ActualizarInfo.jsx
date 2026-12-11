@@ -1,8 +1,19 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import {
+  FaBriefcase,
+  FaCamera,
+  FaGraduationCap,
+  FaIdCard,
+  FaMapMarkerAlt,
+  FaPhoneAlt,
+  FaTimes,
+  FaUser,
+} from "react-icons/fa";
 import "./ActualizarInfo.css";
 import { resolveAvatarUrl } from "../utils/mediaUrl";
 import InterestChips from "../components/interests/InterestChips";
@@ -11,11 +22,15 @@ import { sanitizeInterests } from "../utils/interests";
 // ➡️ Ruta correcta de tu AvatarCropperModal
 import AvatarCropperModal from "../components/Avatar/AvatarCropperModal.jsx";
 
-const ActualizarInfo = () => {
+const ActualizarInfo = ({ onClose, onSaved, onSuccess, showToastContainer = true }) => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const isModal = typeof onClose === "function";
+  onCloseRef.current = onClose;
 
   const [avatar, setAvatar] = useState(null);
+  const [userRole, setUserRole] = useState("");
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
 
   // ➡️ NUEVOS ESTADOS para el recorte
@@ -31,6 +46,10 @@ const ActualizarInfo = () => {
   const [userCareer, setUserCareer] = useState("");
   const [userInterests, setUserInterests] = useState([]);
   const [perfilPublico, setPerfilPublico] = useState(true);
+  const [numericFieldErrors, setNumericFieldErrors] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+  const isSavingRef = useRef(isSaving);
+  isSavingRef.current = isSaving;
 
   const avatarOptions = [
     "https://api.dicebear.com/6.x/bottts/svg?seed=Avatar1",
@@ -53,9 +72,10 @@ const ActualizarInfo = () => {
 
         setUserName(res.data.nombre || "");
         setAvatar(res.data.avatar || null);
-        setUserPhone(res.data.telefono || "");
+        setUserRole(res.data.rol || "");
+        setUserPhone(String(res.data.telefono || "").replace(/\D/g, "").slice(0, 15));
         setUserAddress(res.data.direccion || "");
-        setUserCedula(res.data.cedula || "");
+        setUserCedula(String(res.data.cedula || "").replace(/\D/g, "").slice(0, 10));
         setUserDescription(res.data.descripcion || "");
         setUserUniversity(res.data.universidad || "");
         setUserCareer(res.data.carrera || "");
@@ -73,6 +93,22 @@ const ActualizarInfo = () => {
 
     fetchUserInfo();
   }, [navigate]);
+
+  useEffect(() => {
+    if (!isModal) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !isSavingRef.current) onCloseRef.current?.();
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isModal]);
 
   const handleFileClick = () => fileInputRef.current.click();
 
@@ -114,7 +150,19 @@ const ActualizarInfo = () => {
   };
 
   const handleUpdate = async () => {
+    if (isSaving) return;
+    const errors = {};
+    if (userPhone && !/^\d{7,15}$/.test(userPhone)) {
+      errors.telefono = "Ingresa un teléfono de 7 a 15 dígitos.";
+    }
+    if (userCedula && !/^\d{10}$/.test(userCedula)) {
+      errors.cedula = "La cédula debe tener 10 dígitos.";
+    }
+    setNumericFieldErrors(errors);
+    if (Object.keys(errors).length) return;
+
     try {
+      setIsSaving(true);
       const token = localStorage.getItem("token");
 
       await axios.put(
@@ -134,78 +182,326 @@ const ActualizarInfo = () => {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      toast.success("Información actualizada");
-      setTimeout(() => navigate("/dashboard/ajustes"), 1200);
+      const updatedProfile = {
+        nombre: userName,
+        avatar,
+        telefono: userPhone,
+        direccion: userAddress,
+        cedula: userCedula,
+        descripcion: userDescription,
+        universidad: userUniversity,
+        carrera: userCareer,
+        intereses: userInterests,
+        perfilPublico,
+      };
+      onSaved?.(updatedProfile);
+      if (isModal) {
+        onCloseRef.current?.();
+        window.setTimeout(() => {
+          if (onSuccess) {
+            onSuccess();
+          } else {
+            toast.success("Información actualizada.");
+          }
+        }, 0);
+      } else {
+        toast.success("Información actualizada.");
+        window.setTimeout(() => navigate("/dashboard/micuenta"), 1200);
+      }
     } catch (err) {
       console.error("Error al actualizar la información:", err.response?.data || err);
       toast.error(err.response?.data?.msg || err.response?.data?.message || "No se pudo guardar la información. Revisa los datos e inténtalo de nuevo.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  return (
-    <div className="actualizar-page">
-    <div className="actualizar-container">
-      <ToastContainer />
+  const avatarSection = (
+    <div className="avatar-wrapper">
+      <button className="avatar-circle" type="button" onClick={handleFileClick} aria-label="Cambiar foto de perfil">
+        {avatar ? (
+          <img src={resolveAvatarUrl(avatar)} alt="Avatar" className="avatar-img-preview" />
+        ) : (
+          <FaUser className="default-avatar" aria-hidden="true" />
+        )}
+        {isModal ? <span className="avatar-camera-badge"><FaCamera aria-hidden="true" /></span> : null}
+      </button>
 
-      <h2 className="titulo">Actualizar información de cuenta</h2>
+      <div className="btns-avatar">
+        <button className="btn-upload" type="button" onClick={handleFileClick} aria-label="Subir una foto">
+          <FaCamera aria-hidden="true" />
+        </button>
+        <button
+          className="btn-select"
+          type="button"
+          onClick={() => setAvatarModalOpen(!avatarModalOpen)}
+          title="Elegir avatar"
+          aria-label="Elegir avatar"
+        >
+          🧑
+        </button>
+      </div>
 
-      <div className="avatar-wrapper">
-        <div className="avatar-circle" onClick={handleFileClick}>
-          {avatar ? (
-            <img src={resolveAvatarUrl(avatar)} alt="Avatar" className="avatar-img-preview" />
-          ) : (
-            <span className="default-avatar">👤</span>
-          )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="input-file-hidden"
+        accept="image/*"
+        onChange={handleFileChange}
+      />
+    </div>
+  );
+
+  const privacySection = (
+    <div className="privacy-box">
+      <p className="field-label">Privacidad del perfil</p>
+      <p className="privacy-hint">Si lo pones privado, en las búsquedas solo se verá tu nombre y foto.</p>
+      <div className="privacy-options">
+        <button
+          type="button"
+          className={`privacy-option${perfilPublico ? " is-on" : ""}`}
+          onClick={() => setPerfilPublico(true)}
+        >
+          Público
+        </button>
+        <button
+          type="button"
+          className={`privacy-option${!perfilPublico ? " is-on" : ""}`}
+          onClick={() => setPerfilPublico(false)}
+        >
+          Privado
+        </button>
+      </div>
+    </div>
+  );
+
+  const formFields = (
+    <>
+      <div className="field-row">
+        <label className="field-label" htmlFor="profile-name">Usuario</label>
+        <div className="field-control">
+          <FaUser aria-hidden="true" />
+          <input
+            id="profile-name"
+            className="field-input"
+            value={userName}
+            onChange={(e) => setUserName(e.target.value)}
+            placeholder="Nombre de usuario"
+          />
         </div>
+      </div>
 
-        <div className="btns-avatar">
-          <button className="btn-upload" type="button" onClick={handleFileClick}>
-            <img
-              src="https://cdn-icons-png.flaticon.com/512/16462/16462616.png"
-              alt="Galería"
-            /> 
-          </button>
-          <button
-            className="btn-select"
-            type="button"
-            onClick={() => setAvatarModalOpen(!avatarModalOpen)}
-            title="Elegir avatar"
-            aria-label="Elegir avatar"
-          >
-            🧑
-          </button>
+      <div className="field-row">
+        <label className="field-label" htmlFor="profile-phone">Teléfono</label>
+        <div className="field-control">
+          <FaPhoneAlt aria-hidden="true" />
+          <input
+            id="profile-phone"
+            className="field-input"
+            value={userPhone}
+            type="tel"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={15}
+            aria-invalid={Boolean(numericFieldErrors.telefono)}
+            aria-describedby={numericFieldErrors.telefono ? "phone-field-error" : undefined}
+            onChange={(e) => {
+              const value = e.target.value;
+              setUserPhone(value.replace(/\D/g, "").slice(0, 15));
+              setNumericFieldErrors((prev) => ({ ...prev, telefono: /\D/.test(value) ? "Solo se permiten números." : "" }));
+            }}
+            placeholder="Solo números, por ejemplo: 0987654321"
+          />
         </div>
+        {numericFieldErrors.telefono ? <small id="phone-field-error" className="numeric-field-error" role="alert">{numericFieldErrors.telefono}</small> : null}
+      </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="input-file-hidden"
-          accept="image/*"
-          onChange={handleFileChange}
+      <div className="field-row">
+        <label className="field-label" htmlFor="profile-cedula">Cédula</label>
+        <div className="field-control">
+          <FaIdCard aria-hidden="true" />
+          <input
+            id="profile-cedula"
+            className="field-input"
+            value={userCedula}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={10}
+            aria-invalid={Boolean(numericFieldErrors.cedula)}
+            aria-describedby={numericFieldErrors.cedula ? "cedula-field-error" : undefined}
+            onChange={(e) => {
+              const value = e.target.value;
+              setUserCedula(value.replace(/\D/g, "").slice(0, 10));
+              setNumericFieldErrors((prev) => ({ ...prev, cedula: /\D/.test(value) ? "Solo se permiten números." : "" }));
+            }}
+            placeholder="No. de cédula"
+          />
+        </div>
+        {numericFieldErrors.cedula ? <small id="cedula-field-error" className="numeric-field-error" role="alert">{numericFieldErrors.cedula}</small> : null}
+      </div>
+
+      <div className="field-row">
+        <label className="field-label" htmlFor="profile-address">Dirección</label>
+        <div className="field-control">
+          <FaMapMarkerAlt aria-hidden="true" />
+          <input
+            id="profile-address"
+            className="field-input"
+            value={userAddress}
+            onChange={(e) => setUserAddress(e.target.value)}
+            placeholder="Dirección"
+          />
+        </div>
+      </div>
+
+      <div className="field-row">
+        <label className="field-label" htmlFor="profile-university">Universidad</label>
+        <div className="field-control">
+          <FaGraduationCap aria-hidden="true" />
+          <input
+            id="profile-university"
+            className="field-input"
+            value={userUniversity}
+            onChange={(e) => setUserUniversity(e.target.value)}
+            placeholder="Nombre de la universidad"
+          />
+        </div>
+      </div>
+
+      <div className="field-row">
+        <label className="field-label" htmlFor="profile-career">Carrera</label>
+        <div className="field-control">
+          <FaBriefcase aria-hidden="true" />
+          <input
+            id="profile-career"
+            className="field-input"
+            value={userCareer}
+            onChange={(e) => setUserCareer(e.target.value)}
+            placeholder="Tu carrera"
+          />
+        </div>
+      </div>
+
+      <div className="field-row actualizar-description">
+        <label className="field-label" htmlFor="profile-description">Descripción</label>
+        <textarea
+          id="profile-description"
+          className="field-input textarea-input"
+          value={userDescription}
+          onChange={(e) => setUserDescription(e.target.value)}
+          placeholder="Breve descripción"
         />
       </div>
+
+      <InterestChips
+        value={userInterests}
+        onChange={setUserInterests}
+        label="Intereses"
+        hint="Elige lo que te gusta para recomendarte comunidades y eventos."
+        withIcons
+      />
+    </>
+  );
+
+  const content = (
+    <div
+      className={`actualizar-page${isModal ? " actualizar-page--modal" : ""}`}
+      onMouseDown={(event) => {
+        if (isModal && event.target === event.currentTarget && !isSaving) onClose();
+      }}
+    >
+      {showToastContainer ? <ToastContainer /> : null}
+      <div
+        className="actualizar-container"
+        role={isModal ? "dialog" : undefined}
+        aria-modal={isModal ? "true" : undefined}
+        aria-labelledby={isModal ? "actualizar-title" : undefined}
+      >
+      {isModal ? (
+        <header className="actualizar-modal-header">
+          <h2 id="actualizar-title"><FaUser aria-hidden="true" /> Actualizar información de cuenta</h2>
+          <button
+            type="button"
+            className="actualizar-modal-close"
+            onClick={onClose}
+            aria-label="Cerrar edición"
+            disabled={isSaving}
+          >
+            <FaTimes aria-hidden="true" />
+          </button>
+        </header>
+      ) : (
+        <h2 className="titulo">Actualizar información de cuenta</h2>
+      )}
+
+      <div className={isModal ? "actualizar-modal-body" : "actualizar-page-content"}>
+        {isModal ? (
+          <aside className="actualizar-modal-sidebar">
+            {avatarSection}
+            <div className="actualizar-modal-identity">
+              <strong>{userName || "Usuario"}</strong>
+              <span>{userRole || "estudiante"} · {userUniversity || "Universidad"}</span>
+            </div>
+            {privacySection}
+          </aside>
+        ) : (
+          avatarSection
+        )}
+
+        <form
+          id="actualizar-profile-form"
+          className={`form-section${isModal ? " actualizar-form-modal" : ""}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleUpdate();
+          }}
+        >
+          {formFields}
+          {!isModal ? privacySection : null}
+
+          {!isModal ? (
+            <div className="btn-row">
+              <button className="cancel-btn" type="button" onClick={() => navigate("/dashboard/micuenta")}>
+                Cancelar
+              </button>
+              <button className="save-btn" type="submit" disabled={isSaving}>
+                {isSaving ? "Guardando..." : "Guardar cambios"}
+              </button>
+            </div>
+          ) : null}
+        </form>
+      </div>
+
+      {isModal ? (
+        <footer className="actualizar-modal-footer">
+          <button className="cancel-btn" type="button" onClick={onClose} disabled={isSaving}>Cancelar</button>
+          <button className="save-btn" type="submit" form="actualizar-profile-form" disabled={isSaving}>
+            {isSaving ? "Guardando..." : "Guardar cambios"}
+          </button>
+        </footer>
+      ) : null}
+
       {avatarModalOpen && (
-        <div className="avatar-modal-overlay">
+        <div className="avatar-modal-overlay" role="dialog" aria-modal="true" aria-label="Seleccionar avatar">
           <div className="avatar-modal-content">
             <h3 className="modal-title">Seleccionar Avatar Predefinido</h3>
             <div className="avatar-options-grid">
               {avatarOptions.map((url, i) => (
-                <img
+                <button
                   key={i}
-                  src={url}
-                  className="avatar-option"
+                  type="button"
+                  className="avatar-option-button"
                   onClick={() => {
                     setAvatar(url);
                     setAvatarModalOpen(false);
                   }}
-                  alt={`avatar-${i}`}
-                />
+                  aria-label={`Elegir avatar ${i + 1}`}
+                >
+                  <img src={url} className="avatar-option" alt="" />
+                </button>
               ))}
             </div>
-            <button
-              className="modal-close-btn"
-              onClick={() => setAvatarModalOpen(false)}
-            >
+            <button type="button" className="modal-close-btn" onClick={() => setAvatarModalOpen(false)}>
               Cerrar
             </button>
           </div>
@@ -221,118 +517,11 @@ const ActualizarInfo = () => {
         />
       )}
 
-      <div className="form-section">
-        <div className="field-row">
-          <label className="field-label">Usuario</label>
-          <input
-            className="field-input"
-            value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-            placeholder="Nombre de usuario"
-          />
-        </div>
-
-        <div className="field-row">
-          <label className="field-label">Descripción</label>
-          <textarea
-            className="field-input textarea-input"
-            value={userDescription}
-            onChange={(e) => setUserDescription(e.target.value)}
-            placeholder="Breve descripción"
-          />
-        </div>
-
-        <div className="field-row">
-          <label className="field-label">Teléfono</label>
-          <input
-            className="field-input"
-            value={userPhone}
-            onChange={(e) => setUserPhone(e.target.value)}
-            placeholder="Ej: +593 9..."
-          />
-        </div>
-
-        <div className="field-row">
-          <label className="field-label">Dirección</label>
-          <input
-            className="field-input"
-            value={userAddress}
-            onChange={(e) => setUserAddress(e.target.value)}
-            placeholder="Dirección"
-          />
-        </div>
-
-        <div className="field-row">
-          <label className="field-label">Cédula</label>
-          <input
-            className="field-input"
-            value={userCedula}
-            onChange={(e) => setUserCedula(e.target.value)}
-            placeholder="No. de cédula"
-          />
-        </div>
-
-        <div className="field-row">
-          <label className="field-label">Universidad</label>
-          <input
-            className="field-input"
-            value={userUniversity}
-            onChange={(e) => setUserUniversity(e.target.value)}
-            placeholder="Nombre de la universidad"
-          />
-        </div>
-
-        <div className="field-row">
-          <label className="field-label">Carrera</label>
-          <input
-            className="field-input"
-            value={userCareer}
-            onChange={(e) => setUserCareer(e.target.value)}
-            placeholder="Tu carrera"
-          />
-        </div>
-
-        <InterestChips
-          value={userInterests}
-          onChange={setUserInterests}
-          label="Intereses"
-          hint="Elige lo que te gusta para recomendarte comunidades y eventos."
-        />
-
-        <div className="privacy-box">
-          <p className="field-label">Privacidad del perfil</p>
-          <p className="privacy-hint">Si lo pones privado, en las búsquedas solo se verá tu nombre y foto.</p>
-          <div className="privacy-options">
-            <button
-              type="button"
-              className={`privacy-option${perfilPublico ? " is-on" : ""}`}
-              onClick={() => setPerfilPublico(true)}
-            >
-              Público
-            </button>
-            <button
-              type="button"
-              className={`privacy-option${!perfilPublico ? " is-on" : ""}`}
-              onClick={() => setPerfilPublico(false)}
-            >
-              Privado
-            </button>
-          </div>
-        </div>
-
-        <div className="btn-row">
-          <button className="cancel-btn" onClick={() => navigate("/dashboard/ajustes")}>
-            Cancelar
-          </button>
-
-          <button className="save-btn" onClick={handleUpdate}>
-            Guardar cambios
-          </button>
-        </div>
       </div>
     </div>
-    </div>
   );
+
+  return isModal ? createPortal(content, document.body) : content;
 };
 
 export default ActualizarInfo;

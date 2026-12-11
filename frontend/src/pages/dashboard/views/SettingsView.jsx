@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import storeAuth from "../../../context/storeAuth";
 import { applyTheme, DARK_THEME, getCurrentTheme, LIGHT_THEME } from "../../../utils/theme";
+import clearAuthLocalStorage from "../../../utils/clearAuthLocalStorage";
 import { useState } from "react";
 import AccountDeletionRequest from "./AccountDeletionRequest";
 
@@ -15,7 +16,7 @@ const SettingsView = () => {
   };
 
   const cerrarSesion = () => {
-    localStorage.clear();
+    clearAuthLocalStorage();
     storeAuth.getState().clearToken();
     navigate("/login");
   };

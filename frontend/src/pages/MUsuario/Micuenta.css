@@ -1,0 +1,448 @@
+.micuenta-page {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.micuenta-page,
+.micuenta-page * {
+  box-sizing: border-box;
+}
+
+.micuenta-hero,
+.micuenta-card {
+  min-width: 0;
+  border: 1px solid #ebc5dc;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(108, 0, 99, 0.06);
+}
+
+.micuenta-hero {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 164px;
+  padding: 24px 28px;
+  background: linear-gradient(110deg, #f5e3f4 0%, #fff 42%, #fff4fa 100%);
+}
+
+.micuenta-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 100px;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+  padding: 0;
+  overflow: visible;
+  border: 4px solid #ed4ca0;
+  border-radius: 50%;
+  background: #fff;
+  color: #713b99;
+  font-size: 42px;
+  cursor: pointer;
+}
+
+.micuenta-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.micuenta-camera {
+  position: absolute;
+  right: -3px;
+  bottom: -1px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #bd0064;
+  color: #fff;
+  font-size: 14px;
+}
+
+.micuenta-file-input {
+  display: none;
+}
+
+.micuenta-identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.micuenta-identity h2 {
+  margin: 0 0 10px;
+  color: #21172d;
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.micuenta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.micuenta-tags span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f1e4f1;
+  color: #663866;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.micuenta-edit {
+  min-height: 46px;
+  flex: 0 0 auto;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #f48cbe, #ee5ea7);
+  color: #43113a;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.micuenta-edit:hover {
+  filter: brightness(0.96);
+}
+
+.micuenta-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+  align-items: stretch;
+  gap: 16px;
+  min-width: 0;
+}
+
+.micuenta-card {
+  padding: 22px;
+}
+
+.micuenta-card > h3 {
+  margin: 0 0 18px;
+  color: #21172d;
+  font-size: 1.2rem;
+}
+
+.micuenta-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.micuenta-info-item {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid #dce4f0;
+  border-radius: 12px;
+  background: #f7f8fc;
+}
+
+.micuenta-info-item:nth-last-child(-n + 2) {
+  grid-column: span 2;
+}
+
+.micuenta-info-item strong {
+  color: #813d9c;
+  font-size: 0.9rem;
+}
+
+.micuenta-info-item span {
+  color: #292638;
+  overflow-wrap: anywhere;
+}
+
+.micuenta-info-item span.is-empty {
+  color: #818ba0;
+  font-style: italic;
+}
+
+.micuenta-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid #e2e6ef;
+  background: transparent;
+  color: #252332;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.micuenta-setting-icon {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #f0e8f7;
+  color: #c63488;
+  font-size: 17px;
+}
+
+.micuenta-setting-copy {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.micuenta-setting-copy strong {
+  color: #252332;
+  font-size: 0.98rem;
+}
+
+.micuenta-setting-copy small {
+  color: #737d91;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.micuenta-chevron {
+  flex: 0 0 auto;
+  color: #8490a3;
+}
+
+.micuenta-theme-toggle {
+  text-align: left;
+}
+
+.micuenta-switch {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #b9c0ce;
+  transition: background 150ms ease;
+}
+
+.micuenta-switch span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms ease;
+}
+
+.micuenta-theme-toggle[aria-checked="true"] .micuenta-switch {
+  background: #d83d93;
+}
+
+.micuenta-theme-toggle[aria-checked="true"] .micuenta-switch span {
+  transform: translateX(20px);
+}
+
+.micuenta-page .account-deletion-card {
+  margin-top: 14px;
+  padding: 14px;
+  border-color: #f0a1af;
+  border-radius: 14px;
+  background: #fff9fa;
+}
+
+.account-deletion-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.micuenta-page .account-deletion-card-copy h4 {
+  margin: 0 0 3px;
+  color: #28202e;
+}
+
+.micuenta-page .account-deletion-card-copy p {
+  margin: 0;
+  color: #737d91;
+  font-size: 0.87rem;
+}
+
+.micuenta-page .account-deletion-request-toggle {
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 1px solid #d63855;
+  border-radius: 9px;
+  background: transparent;
+  color: #bd2944;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.micuenta-page .account-deletion-request-toggle:hover {
+  background: #fff0f2;
+}
+
+.micuenta-page .account-deletion-status {
+  margin-top: 10px;
+}
+
+.micuenta-page .account-deletion-card > form {
+  margin-top: 12px;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-hero,
+[data-theme="dark"] .micuenta-page .micuenta-card {
+  border-color: #2c3f55;
+  background: #161e2b;
+  color: #e6edf7;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-hero {
+  background: linear-gradient(110deg, #361542 0%, #1b2030 62%, #1a2230 100%);
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-identity h2,
+[data-theme="dark"] .micuenta-page .micuenta-card > h3,
+[data-theme="dark"] .micuenta-page .micuenta-setting-copy strong,
+[data-theme="dark"] .micuenta-page .micuenta-info-item span,
+[data-theme="dark"] .micuenta-page .account-deletion-card-copy h4 {
+  color: #edf1f8;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-tags span {
+  background: #392846;
+  color: #f1c7eb;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-info-item {
+  border-color: #2c3f55;
+  background: #1d2737;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-info-item strong {
+  color: #e2a1fb;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-info-item span.is-empty,
+[data-theme="dark"] .micuenta-page .micuenta-setting-copy small,
+[data-theme="dark"] .micuenta-page .account-deletion-card-copy p {
+  color: #9baac0;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-setting-row {
+  border-color: #2c3f55;
+  color: #edf1f8;
+}
+
+[data-theme="dark"] .micuenta-page .micuenta-setting-icon {
+  background: #28354a;
+  color: #ff85c5;
+}
+
+[data-theme="dark"] .micuenta-page .account-deletion-card {
+  border-color: #7e2838;
+  background: #211d2a;
+}
+
+[data-theme="dark"] .micuenta-page .account-deletion-request-toggle {
+  border-color: #cf425d;
+  color: #ff9bab;
+}
+
+[data-theme="dark"] .micuenta-page .account-deletion-request-toggle:hover {
+  background: #3a202c;
+}
+
+@media (max-width: 900px) {
+  .micuenta-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .micuenta-page {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .micuenta-hero {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .micuenta-avatar {
+    grid-row: span 2;
+    width: 72px;
+    height: 72px;
+    flex-basis: 72px;
+    font-size: 30px;
+  }
+
+  .micuenta-camera {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .micuenta-identity h2 {
+    margin-bottom: 7px;
+    font-size: 1.25rem;
+  }
+
+  .micuenta-tags span {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+
+  .micuenta-edit {
+    grid-column: 2;
+    justify-self: start;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+  }
+
+  .micuenta-card {
+    padding: 16px;
+  }
+
+  .micuenta-info-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .micuenta-info-item,
+  .micuenta-info-item:nth-last-child(-n + 2) {
+    grid-column: auto;
+    min-height: 64px;
+  }
+
+  .micuenta-setting-row {
+    gap: 10px;
+  }
+
+  .micuenta-setting-icon {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}

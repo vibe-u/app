@@ -19,7 +19,6 @@ const EventsView = lazy(() => import("./pages/dashboard/views/EventsView"));
 const ProfileView = lazy(() => import("./pages/dashboard/views/ProfileView"));
 const UserPublicProfileView = lazy(() => import("./pages/dashboard/views/UserPublicProfileView"));
 const NotificationsView = lazy(() => import("./pages/dashboard/views/NotificationsView"));
-const SettingsView = lazy(() => import("./pages/dashboard/views/SettingsView"));
 const Perfil = lazy(() => import("./pages/perfil/Perfil"));
 const Matches = lazy(() => import("./pages/Matches/Matches"));
 const MUsuario = lazy(() => import("./pages/MUsuario/MUsuario"));
@@ -115,7 +114,7 @@ function App() {
             <Route path="usuario/:id" element={<UserPublicProfileView />} />
             <Route path="micuenta" element={<MUsuario />} />
             <Route path="notificaciones" element={<NotificationsView />} />
-            <Route path="ajustes" element={<SettingsView />} />
+            <Route path="ajustes" element={<Navigate to="/dashboard/micuenta" replace />} />
           </Route>
           <Route path="perfil" element={<Perfil />} />
           <Route path="musuario" element={<Navigate to="/dashboard/micuenta" replace />} />

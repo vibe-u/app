@@ -10,6 +10,14 @@ const getAuthConfig = () => {
 export const obtenerPosts = ({ page = 1, limit = 20, postId } = {}) =>
   axios.get("/posts", { params: { page, limit, ...(postId ? { postId } : {}) } });
 
+export const obtenerFeedPosts = ({ cursor, limit = 15 } = {}) =>
+  axios.get("/posts/feed", { params: {
+    limit,
+    ...(cursor?.createdAt && cursor?.id ? { cursorDate: cursor.createdAt, cursorId: cursor.id } : {}),
+  } });
+
+export const obtenerComentariosPost = (postId) => axios.get(`/posts/${postId}/comentarios`);
+
 export const crearPost = (data, token) =>
   axios.post("/posts", data, {
     headers: { Authorization: `Bearer ${token}` },

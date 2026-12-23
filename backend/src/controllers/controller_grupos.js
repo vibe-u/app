@@ -55,6 +55,33 @@ export const listarGruposArchivados = async (req, res) => {
     }
 };
 
+export const listarNotificacionesModeracion = async (req, res) => {
+    try {
+        const email = req.usuario?.correoInstitucional;
+        const grupos = await Grupo.find({
+            creadorEmail: email,
+            moderacionAdminAt: { $ne: null },
+            notificacionModeracionAdmin: { $ne: "" },
+        })
+            .select("nombre notificacionModeracionAdmin moderacionAdminAt")
+            .sort({ moderacionAdminAt: -1 })
+            .limit(30)
+            .lean();
+
+        res.json(grupos.map((grupo) => ({
+            _id: `group-moderation-${grupo._id}-${new Date(grupo.moderacionAdminAt).getTime()}`,
+            type: "group_moderation",
+            groupId: grupo._id,
+            groupName: grupo.nombre,
+            message: grupo.notificacionModeracionAdmin,
+            createdAt: grupo.moderacionAdminAt,
+        })));
+    } catch (error) {
+        console.error("Error al consultar notificaciones de moderación de comunidades:", error);
+        res.status(500).json({ message: "No se pudieron cargar las notificaciones de comunidades." });
+    }
+};
+
 export const cambiarEstadoArchivoGrupo = async (req, res) => {
     try {
         const { archivado } = req.body || {};
@@ -69,6 +96,12 @@ export const cambiarEstadoArchivoGrupo = async (req, res) => {
         if (!esAdmin && grupo.creadorEmail !== correo) {
             return res.status(403).json({ message: "Solo el creador o un administrador puede cambiar el estado." });
         }
+        if (!archivado && grupo.archivado && !grupo.desactivadoPorAdmin && esAdmin && grupo.creadorEmail !== correo) {
+            return res.status(403).json({ message: "El administrador no puede activar una comunidad archivada por su creador." });
+        }
+        if (!archivado && grupo.desactivadoPorAdmin && !esAdmin) {
+            return res.status(403).json({ message: "Solo administración puede reactivar una comunidad desactivada por moderación." });
+        }
         if (grupo.archivado === archivado) {
             return res.status(400).json({
                 message: archivado ? "La comunidad ya está archivada." : "La comunidad ya está activa.",
@@ -78,6 +111,11 @@ export const cambiarEstadoArchivoGrupo = async (req, res) => {
         grupo.archivado = archivado;
         grupo.archivadoAt = archivado ? new Date() : null;
         grupo.archivadoPor = archivado ? correo : "";
+        if (!archivado && esAdmin && grupo.desactivadoPorAdmin) {
+            grupo.desactivadoPorAdmin = false;
+            grupo.notificacionModeracionAdmin = `La comunidad “${grupo.nombre}” fue reactivada por administración.`;
+            grupo.moderacionAdminAt = new Date();
+        }
         await grupo.save();
         if (esAdmin) {
             await registerAdminAction(req, {

@@ -8,6 +8,7 @@ import { getCroppedImg } from "../../../utils/cropImage";
 const MAX_IMAGE_SIZE_MB = 8;
 const MAX_VIDEO_SIZE_MB = 60;
 const MAX_VIDEO_DURATION_SECONDS = 180;
+const MAX_POST_TEXT_LENGTH = 500;
 const MB = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/ogg", "video/quicktime"];
@@ -229,7 +230,7 @@ const CreatePostView = ({ asModal = false, onClose, onPublished, onCropStateChan
     try {
       setLoading(true);
       setError("");
-      await crearPost({ texto, imagen, video }, token);
+      await crearPost({ texto: texto.slice(0, MAX_POST_TEXT_LENGTH), imagen, video }, token);
       setTexto("");
       setImagen("");
       setVideo("");
@@ -250,7 +251,7 @@ const CreatePostView = ({ asModal = false, onClose, onPublished, onCropStateChan
   };
 
   return (
-    <section className="panel__dash" inert={cropOpen}>
+    <section className="panel__dash post-composer__dash" inert={cropOpen}>
       <h3>Crear publicacion</h3>
       <div className="publish_steps__dash">
         <span className={`publish_step__dash ${currentStep >= 1 ? "publish_step_active__dash" : ""}`}>
@@ -270,8 +271,12 @@ const CreatePostView = ({ asModal = false, onClose, onPublished, onCropStateChan
           rows="4"
           placeholder="Que quieres compartir hoy?"
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          maxLength={MAX_POST_TEXT_LENGTH}
+          onChange={(e) => setTexto(e.target.value.slice(0, MAX_POST_TEXT_LENGTH))}
         />
+        <div className="post-text-counter__dash" aria-live="polite">
+          {texto.length}/{MAX_POST_TEXT_LENGTH} caracteres
+        </div>
 
         <label>Adjunta imagen o video</label>
         <div

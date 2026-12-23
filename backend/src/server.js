@@ -34,13 +34,34 @@ const corsOptions = {
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Server-Timing"],
     credentials: true
 };
 
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
+app.use((req, res, next) => {
+    if (!req.path.startsWith("/api/")) return next();
+
+    const startedAt = process.hrtime.bigint();
+    const originalEnd = res.end;
+    let timingAdded = false;
+    res.end = function (...args) {
+        if (!timingAdded && !res.headersSent) {
+            timingAdded = true;
+            const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+            res.setHeader("Server-Timing", `app;dur=${durationMs.toFixed(1)}`);
+        }
+        return originalEnd.apply(this, args);
+    };
+    next();
+});
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
+app.use("/uploads/posts", express.static(path.join(__dirname, "..", "uploads", "posts"), {
+    maxAge: "1y",
+    immutable: true,
+}));
 app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
 
 app.set("port", process.env.PORT || 3000);

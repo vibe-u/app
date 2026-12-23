@@ -160,6 +160,90 @@
     word-break: break-word;
 }
 
+.gauto-disable-btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 38px;
+    height: 38px;
+    margin-top: 12px;
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+    padding: 0;
+    background: #fff1f2;
+    color: #9f1239;
+    font-size: 0.95rem;
+}
+
+.gauto-icon-action {
+    cursor: pointer;
+}
+
+.gauto-disable-btn:hover,
+.gauto-disable-btn:focus-visible {
+    border-color: #e11d48;
+    background: #ffe4e6;
+    color: #881337;
+}
+
+.gauto-status {
+    display: inline-flex;
+    margin-top: 12px;
+    border-radius: 999px;
+    padding: 5px 10px;
+    background: #f3f4f6;
+    color: #4b5563;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.gauto-status-disabled {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.gauto-community-action {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    margin-top: 10px;
+}
+
+.gauto-community-action .gauto-status {
+    margin-top: 0;
+}
+
+.gauto-enable-btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 38px;
+    height: 38px;
+    margin-top: 8px;
+    border: 1px solid #bbf7d0;
+    border-radius: 9px;
+    padding: 0;
+    background: #f0fdf4;
+    color: #166534;
+    font-size: 0.95rem;
+}
+
+.gauto-enable-btn:hover,
+.gauto-enable-btn:focus-visible {
+    border-color: #22c55e;
+    background: #dcfce7;
+    color: #14532d;
+}
+
+.gauto-success {
+    margin: 0 0 12px;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: #f0fdf4;
+    color: #166534;
+}
+
 @media (max-width: 770px) {
     .gauto-container {
         padding: 12px 8px 20px;
@@ -226,4 +310,46 @@
 
 [data-theme="dark"] .gauto-kicker {
     color: #c4b5fd;
+}
+
+[data-theme="dark"] .gauto-disable-btn {
+    border-color: #783347;
+    background: #3b1d2a;
+    color: #fda4af;
+}
+
+[data-theme="dark"] .gauto-disable-btn:hover,
+[data-theme="dark"] .gauto-disable-btn:focus-visible {
+    border-color: #fb7185;
+    background: #512235;
+    color: #ffe4e6;
+}
+
+[data-theme="dark"] .gauto-status {
+    background: #2a3040;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .gauto-status-disabled {
+    background: #4a1f2b;
+    color: #fda4af;
+}
+
+[data-theme="dark"] .gauto-enable-btn {
+    border-color: #23583a;
+    background: #123728;
+    color: #86efac;
+}
+
+[data-theme="dark"] .gauto-enable-btn:hover,
+[data-theme="dark"] .gauto-enable-btn:focus-visible {
+    border-color: #4ade80;
+    background: #17452f;
+    color: #bbf7d0;
+}
+
+[data-theme="dark"] .gauto-success {
+    border-color: #23583a;
+    background: #123728;
+    color: #86efac;
 }

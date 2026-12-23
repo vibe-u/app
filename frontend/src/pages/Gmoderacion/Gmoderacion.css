@@ -90,6 +90,13 @@
   text-decoration: none;
 }
 
+.gmod-media-link:hover,
+.gmod-media-link:focus-visible {
+  color: #7e22ce;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .gmod-tags {
   display: flex;
   flex-wrap: wrap;
@@ -301,6 +308,11 @@
 
 [data-theme="dark"] .gmod-media-link {
   color: #93c5fd;
+}
+
+[data-theme="dark"] .gmod-media-link:hover,
+[data-theme="dark"] .gmod-media-link:focus-visible {
+  color: #f0abfc;
 }
 
 [data-theme="dark"] .gmod-tag {

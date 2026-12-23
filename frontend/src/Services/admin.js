@@ -54,3 +54,6 @@ export const reviewDeletionRequest = (requestId, status, reviewNote = "") =>
 
 export const getAdminWorkflowNotifications = () =>
   axios.get("/admins/notificaciones", getAuthConfig());
+
+export const disableGroupForModeration = (groupId) =>
+  axios.patch(`/automatizacion/grupos/${groupId}/desactivar`, {}, getAuthConfig());

@@ -7,6 +7,7 @@ import { verificarTokenJWT } from "../middlewares/JWT.js";
 
 router.get('/listar', grupoController.listarGrupos);
 router.get('/archivados', verificarTokenJWT, grupoController.listarGruposArchivados);
+router.get('/notificaciones-moderacion', verificarTokenJWT, grupoController.listarNotificacionesModeracion);
 router.patch('/:id/archivar', verificarTokenJWT, grupoController.cambiarEstadoArchivoGrupo);
 router.get('/invitaciones', verificarTokenJWT, grupoController.listarInvitacionesGrupo);
 router.post('/invitaciones/:grupoId/responder', verificarTokenJWT, grupoController.responderInvitacionGrupo);

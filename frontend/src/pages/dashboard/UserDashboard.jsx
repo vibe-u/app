@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { FaBell, FaHeart, FaPlus, FaSearch, FaUsers } from "react-icons/fa";
 import Sidebar from "../../components/Sidebar";
@@ -10,6 +10,8 @@ import "../../components/notifications/NotificationAlerts.css";
 import {
   comentarPost,
   eliminarComentarioPost,
+  obtenerComentariosPost,
+  obtenerFeedPosts,
   eliminarPost,
   obtenerPosts,
   toggleLikePost,
@@ -352,13 +354,67 @@ export const PostCard = ({
   const avatar = resolveAvatarUrl(usuario.avatar);
   const postImage = resolveUploadUrl(post.imagen, "posts");
   const postVideo = resolveUploadUrl(post.video, "posts");
-  const comentarios = Array.isArray(post.comentarios) ? post.comentarios.length : 0;
+  const comentarios = Number.isFinite(post.comentariosCount)
+    ? post.comentariosCount
+    : (Array.isArray(post.comentarios) ? post.comentarios.length : 0);
+  const postTextRef = useRef(null);
   const [commentText, setCommentText] = useState("");
   const [showComments, setShowComments] = useState(openPostComments);
+  const [allComments, setAllComments] = useState(null);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [postTextExpanded, setPostTextExpanded] = useState(false);
+  const [postTextOverflows, setPostTextOverflows] = useState(false);
 
   useEffect(() => {
-    if (focusPost && openPostComments) setShowComments(true);
+    setPostTextExpanded(false);
+    setPostTextOverflows(false);
+  }, [post.texto]);
+
+  useEffect(() => {
+    const textElement = postTextRef.current;
+    if (!textElement || postTextExpanded) return undefined;
+
+    const measureOverflow = () => {
+      setPostTextOverflows(textElement.scrollHeight > textElement.clientHeight + 1);
+    };
+    measureOverflow();
+    if (typeof ResizeObserver !== "undefined") {
+      const resizeObserver = new ResizeObserver(measureOverflow);
+      resizeObserver.observe(textElement);
+      return () => resizeObserver.disconnect();
+    }
+
+    window.addEventListener("resize", measureOverflow);
+    return () => {
+      window.removeEventListener("resize", measureOverflow);
+    };
+  }, [post.texto, postTextExpanded]);
+
+  useEffect(() => {
+    if (focusPost && openPostComments) {
+      setShowComments(true);
+      loadAllComments();
+    }
   }, [focusPost, openPostComments, focusRequestKey]);
+
+  useEffect(() => {
+    if (allComments !== null && Array.isArray(post.comentarios)) setAllComments(post.comentarios);
+  }, [post]);
+
+  const loadAllComments = async () => {
+    if (!Number.isFinite(post.comentariosCount) || allComments) return;
+    setCommentsLoading(true);
+    try {
+      const response = await obtenerComentariosPost(post._id);
+      setAllComments(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  const visibleComments = allComments || post.comentarios || [];
 
   return (
     <article
@@ -373,14 +429,40 @@ export const PostCard = ({
         <span>Publicacion</span>
       </div>
 
-      {post.texto && <p>{post.texto}</p>}
+      {post.texto ? (
+        <>
+          <p
+            ref={postTextRef}
+            className={`post_text__dash${postTextExpanded ? "" : " is-collapsed"}`}
+          >
+            {post.texto}
+          </p>
+          {postTextOverflows || postTextExpanded ? (
+            <button
+              type="button"
+              className="post_text_toggle__dash"
+              onClick={() => setPostTextExpanded((expanded) => !expanded)}
+              aria-expanded={postTextExpanded}
+              aria-label={postTextExpanded ? "Mostrar menos texto de la publicación" : "Mostrar publicación completa"}
+            >
+              {postTextExpanded ? "Ver menos" : "..."}
+            </button>
+          ) : null}
+        </>
+      ) : null}
       {postImage ? (
         <div className="post_image_frame__dash">
-          <img src={postImage} alt="post" className="post_image__dash" />
+          <img
+            src={postImage}
+            alt="Imagen de la publicación"
+            className="post_image__dash"
+            loading="lazy"
+            decoding="async"
+          />
         </div>
       ) : null}
       {postVideo ? (
-        <video controls className="post_video__dash">
+        <video controls preload="none" className="post_video__dash">
           <source src={postVideo} />
           Tu navegador no soporta video.
         </video>
@@ -403,7 +485,10 @@ export const PostCard = ({
         <button
           type="button"
           className="post_comment_btn__dash"
-          onClick={() => setShowComments((prev) => !prev)}
+          onClick={() => {
+            if (!showComments) loadAllComments();
+            setShowComments(!showComments);
+          }}
         >
           💬 Comentarios ({comentarios})
         </button>
@@ -418,7 +503,8 @@ export const PostCard = ({
       {showComments ? (
         <>
           <div className="post_comments__dash">
-            {(post.comentarios || []).slice(-3).map((comment, index) => {
+            {commentsLoading ? <p className="chat_hint__dash">Cargando comentarios...</p> : null}
+            {visibleComments.map((comment, index) => {
               const commentOwnerId = comment?.usuarioId?.toString?.() || "";
               const canDelete = Boolean(currentUserId && (commentOwnerId === currentUserId || postOwnerId === currentUserId));
               return (
@@ -454,7 +540,9 @@ export const PostCard = ({
               onClick={() => {
                 const value = commentText.trim();
                 if (!value) return;
-                onComment?.(post._id, value);
+                Promise.resolve(onComment?.(post._id, value)).then((updatedPost) => {
+                  if (Array.isArray(updatedPost?.comentarios)) setAllComments(updatedPost.comentarios);
+                });
                 setCommentText("");
               }}
             >
@@ -476,6 +564,10 @@ export const Feed = ({
   const [posts, setPosts] = useState([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [feedError, setFeedError] = useState("");
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadMoreSentinelRef = useRef(null);
   const [confirmModal, setConfirmModal] = useState({
     open: false,
     type: null,
@@ -489,12 +581,19 @@ export const Feed = ({
 
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
-        const res = await obtenerPosts(targetPostId
-          ? { postId: targetPostId }
-          : { page: 1, limit: 20 });
-        setPosts(Array.isArray(res.data)
-          ? res.data.filter((post) => post?.moderation?.status !== "disabled")
-          : []);
+        if (targetPostId) {
+          const res = await obtenerPosts({ postId: targetPostId });
+          setPosts(Array.isArray(res.data)
+            ? res.data.filter((post) => post?.moderation?.status !== "disabled")
+            : []);
+          setNextCursor(null);
+          setHasMore(false);
+        } else {
+          const res = await obtenerFeedPosts({ limit: 15 });
+          setPosts(Array.isArray(res.data?.items) ? res.data.items : []);
+          setNextCursor(res.data?.nextCursor || null);
+          setHasMore(Boolean(res.data?.hasMore));
+        }
         setLoadingPosts(false);
         return;
       } catch (error) {
@@ -557,10 +656,42 @@ export const Feed = ({
       if (!token) return;
       const res = await comentarPost(postId, texto, token);
       replacePostInState(res.data);
+      return res.data;
     } catch (error) {
       console.error(error);
     }
   };
+
+  const loadMorePosts = useCallback(async () => {
+    if (loadingMore || !hasMore || !nextCursor) return;
+    setLoadingMore(true);
+    try {
+      const response = await obtenerFeedPosts({ cursor: nextCursor, limit: 15 });
+      const newPosts = Array.isArray(response.data?.items) ? response.data.items : [];
+      setPosts((current) => {
+        const knownIds = new Set(current.map((post) => post._id));
+        return [...current, ...newPosts.filter((post) => !knownIds.has(post._id))];
+      });
+      setNextCursor(response.data?.nextCursor || null);
+      setHasMore(Boolean(response.data?.hasMore));
+    } catch (error) {
+      setFeedError("No se pudieron cargar más publicaciones. Intenta nuevamente.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingMore, nextCursor]);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || !hasMore || loadingMore || feedError || focusPostId) return undefined;
+    if (!("IntersectionObserver" in window)) return undefined;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) loadMorePosts();
+    }, { rootMargin: "240px 0px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [feedError, focusPostId, hasMore, loadMorePosts, loadingMore]);
 
   const handleDeletePost = async (postId) => {
     setConfirmModal({
@@ -623,7 +754,7 @@ export const Feed = ({
           Esta publicación ya no está disponible.
         </p>
       ) : null}
-      <div className="card_grid__dash">
+      <div className="card_grid__dash feed-card-grid__dash">
         {posts.map((post) => (
           <PostCard
             key={post._id}
@@ -639,6 +770,14 @@ export const Feed = ({
           />
         ))}
       </div>
+
+      {hasMore && !focusPostId ? (
+        <div ref={loadMoreSentinelRef} className="feed-load-sentinel__dash" aria-live="polite">
+          {loadingMore ? (
+            <span className="feed-loading-spinner__dash" role="status" aria-label="Cargando más publicaciones" />
+          ) : null}
+        </div>
+      ) : null}
 
       {confirmModal.open ? (
         <div className="confirm_modal_overlay__dash" role="dialog" aria-modal="true">

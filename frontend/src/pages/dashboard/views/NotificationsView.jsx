@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  getFriendNotifications,
-  getMatchNotifications,
-  getModerationNotifications,
-  respondFriendRequest,
-} from "../../../Services/users";
-import { getEventNotifications } from "../../../Services/events";
-import { getGroupInvites, respondGroupInvite } from "../../../Services/groups";
-import { getAdminWorkflowNotifications } from "../../../Services/admin";
+import { respondFriendRequest } from "../../../Services/users";
+import { respondGroupInvite } from "../../../Services/groups";
 import storeNotifications from "../../../context/storeNotifications";
 
 const HISTORY_KEY = "vibeu.notifications.history.v2";
@@ -46,80 +39,47 @@ const writeHistory = (items) => {
 
 const NotificationsView = () => {
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState([]);
+  const notifications = storeNotifications((state) => state.items);
+  const notificationsLoaded = storeNotifications((state) => state.hasLoaded);
+  const notificationError = storeNotifications((state) => state.error);
+  const refreshNotifications = storeNotifications((state) => state.refresh);
   const [historyNotifications, setHistoryNotifications] = useState(readHistory());
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [tab, setTab] = useState("recent");
-  const [loading, setLoading] = useState(true);
-
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  const loadNotifications = async () => {
-    setLoading(true);
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
-      try {
-        setError("");
-        const isAdmin = localStorage.getItem("rol") === "administrador";
-        const adminNotificationsRequest = isAdmin
-          ? getAdminWorkflowNotifications()
-          : Promise.resolve({ data: [] });
-        const [friendsRes, eventsRes, moderationRes, matchRes, groupInvitesRes, adminRes] = await Promise.all([
-          getFriendNotifications(),
-          getEventNotifications(),
-          getModerationNotifications(),
-          getMatchNotifications(),
-          getGroupInvites().catch(() => ({ data: [] })),
-          adminNotificationsRequest,
-        ]);
-        const friendItems = Array.isArray(friendsRes?.data) ? friendsRes.data : [];
-        const eventItems = Array.isArray(eventsRes?.data) ? eventsRes.data : [];
-        const moderationItems = Array.isArray(moderationRes?.data) ? moderationRes.data : [];
-        const matchItems = Array.isArray(matchRes?.data) ? matchRes.data : [];
-        const groupInviteItems = Array.isArray(groupInvitesRes?.data) ? groupInvitesRes.data : [];
-        const adminItems = Array.isArray(adminRes?.data) ? adminRes.data : [];
-        const merged = [...friendItems, ...eventItems, ...moderationItems, ...matchItems, ...groupInviteItems, ...adminItems].sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-        );
-        setNotifications(merged);
-
-        const previous = readHistory();
-        const map = new Map(previous.map((item) => [item._id, item]));
-        const now = new Date().toISOString();
-        merged.forEach((item) => {
-          const prev = map.get(item._id);
-          const receivedAt = prev?.receivedAt || item.createdAt || now;
-          map.set(item._id, {
-            ...prev,
-            ...item,
-            receivedAt,
-            firstSeenAt: prev?.firstSeenAt || receivedAt,
-            lastSeenAt: now,
-          });
-        });
-        const history = [...map.values()].sort(
-          (a, b) => new Date(notificationReceivedAt(b)) - new Date(notificationReceivedAt(a))
-        );
-        writeHistory(history);
-        setHistoryNotifications(history);
-        await storeNotifications.getState().refresh({ announce: false });
-        setLoading(false);
-        return;
-      } catch (e) {
-        if (attempt === 3) {
-          setError(e?.response?.data?.msg || "No se pudieron cargar notificaciones");
-          setLoading(false);
-          return;
-        }
-        await wait(attempt * 450);
-      }
-    }
-  };
+  const error = notificationError || actionError;
+  const loading = !notificationsLoaded;
+  const setError = setActionError;
+  const loadNotifications = () => refreshNotifications({ announce: false });
 
   useEffect(() => {
-    loadNotifications();
-  }, []);
+    if (!notificationsLoaded) refreshNotifications({ announce: false });
+  }, [notificationsLoaded, refreshNotifications]);
+
+  useEffect(() => {
+    if (!notificationsLoaded) return;
+    const previous = readHistory();
+    const map = new Map(previous.map((item) => [item._id, item]));
+    const now = new Date().toISOString();
+    notifications.forEach((item) => {
+      const prev = map.get(item._id);
+      const receivedAt = prev?.receivedAt || item.createdAt || now;
+      map.set(item._id, {
+        ...prev,
+        ...item,
+        receivedAt,
+        firstSeenAt: prev?.firstSeenAt || receivedAt,
+        lastSeenAt: now,
+      });
+    });
+    const history = [...map.values()].sort(
+      (a, b) => new Date(notificationReceivedAt(b)) - new Date(notificationReceivedAt(a))
+    );
+    writeHistory(history);
+    setHistoryNotifications(history);
+  }, [notifications, notificationsLoaded]);
 
   const handleGroupInvite = async (grupoId, action) => {
+    setActionError("");
     try {
       await respondGroupInvite(grupoId, action);
       await loadNotifications();
@@ -129,6 +89,7 @@ const NotificationsView = () => {
   };
 
   const handleAction = async (fromUserId, action) => {
+    setActionError("");
     try {
       await respondFriendRequest(fromUserId, action);
       await loadNotifications();
@@ -179,11 +140,11 @@ const NotificationsView = () => {
 
       {loading ? <p className="chat_hint__dash">Cargando notificaciones...</p> : null}
 
-      {!loading && !notificationsToRender.length ? (
+      {!loading && !notificationError && !notificationsToRender.length ? (
         <ul className="list__dash">
           <li>{tab === "history" ? "No hay historial de notificaciones." : "No tienes notificaciones de hoy."}</li>
         </ul>
-      ) : (
+      ) : !loading && !notificationError && notificationsToRender.length ? (
         <div className="card_grid__dash">
           {notificationsToRender.map((item) => (
             <article key={item._id} className="post_card__dash">
@@ -247,6 +208,14 @@ const NotificationsView = () => {
                 </div>
               ) : null}
 
+              {item.type === "group_moderation" ? (
+                <div className="friend_actions__dash">
+                  <button className="button__dash" type="button" onClick={() => navigate("/grupos")}>
+                    Ver comunidades
+                  </button>
+                </div>
+              ) : null}
+
               {item.type === "content_report" || item.type === "account_deletion_request" ? (
                 <div className="friend_actions__dash">
                   <button className="button__dash" type="button" onClick={() => navigate("/gsolicitudes")}>
@@ -303,7 +272,7 @@ const NotificationsView = () => {
             </article>
           ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 };

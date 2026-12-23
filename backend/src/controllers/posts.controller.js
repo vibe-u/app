@@ -1,4 +1,5 @@
 import Post from "../models/Post.js";
+import mongoose from "mongoose";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -35,6 +36,64 @@ export const obtenerPosts = async (req, res) => {
 
     const payload = posts.map((post) => mapPostMediaToPublicUrl(req, post.toObject()));
     res.json(payload);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const obtenerFeedPosts = async (req, res) => {
+  try {
+    const limitRaw = Number(req.query?.limit);
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(Math.floor(limitRaw), 30) : 15;
+    const cursorDate = req.query?.cursorDate ? new Date(req.query.cursorDate) : null;
+    const cursorId = String(req.query?.cursorId || "").trim();
+    const match = { "moderation.status": { $ne: "disabled" } };
+    if (cursorDate && !Number.isNaN(cursorDate.getTime()) && cursorId && /^[a-f\d]{24}$/i.test(cursorId)) {
+      match.$or = [
+        { createdAt: { $lt: cursorDate } },
+        { createdAt: cursorDate, _id: { $lt: new mongoose.Types.ObjectId(cursorId) } },
+      ];
+    }
+
+    const rows = await Post.aggregate([
+      { $match: match },
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $limit: limit + 1 },
+      { $project: {
+        usuario: 1,
+        texto: 1,
+        imagen: 1,
+        video: 1,
+        likes: 1,
+        createdAt: 1,
+        moderation: 1,
+        comentariosCount: { $size: { $ifNull: ["$comentarios", []] } },
+        comentarios: { $slice: [{ $ifNull: ["$comentarios", []] }, -3] },
+      } },
+    ]);
+    const hasMore = rows.length > limit;
+    const page = rows.slice(0, limit);
+    await Post.populate(page, { path: "usuario", select: "nombre avatar correoInstitucional" });
+    const items = page.map((post) => mapPostMediaToPublicUrl(req, post));
+    const last = page[page.length - 1];
+    res.json({
+      items,
+      hasMore,
+      nextCursor: hasMore && last ? { createdAt: last.createdAt, id: last._id } : null,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const obtenerComentariosPost = async (req, res) => {
+  try {
+    const post = await Post.findOne({
+      _id: req.params.id,
+      "moderation.status": { $ne: "disabled" },
+    }).select("comentarios").lean();
+    if (!post) return res.status(404).json({ message: "Publicación no encontrada" });
+    res.json(post.comentarios || []);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

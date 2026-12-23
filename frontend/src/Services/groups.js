@@ -15,6 +15,9 @@ const getAuthConfig = () => {
 
 export const getGroupInvites = () => axios.get("/grupos/invitaciones", getAuthConfig());
 
+export const getGroupModerationNotifications = () =>
+  axios.get("/grupos/notificaciones-moderacion", getAuthConfig());
+
 export const getArchivedGroups = () => axios.get("/grupos/archivados", getAuthConfig());
 
 export const setGroupArchived = (groupId, archivado) =>

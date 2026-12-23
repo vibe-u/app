@@ -7,7 +7,7 @@ const adminAuditLogSchema = new mongoose.Schema(
     actorEmail: { type: String, required: true },
     actorRole: { type: String, required: true },
     action: { type: String, required: true },
-    targetType: { type: String, enum: ["usuario", "publicacion", "sistema"], required: true },
+    targetType: { type: String, enum: ["usuario", "publicacion", "comunidad", "sistema"], required: true },
     targetId: { type: String, default: "" },
     targetName: { type: String, default: "" },
     details: { type: String, default: "" },

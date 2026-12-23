@@ -1,6 +1,8 @@
 import express from "express";
 import {
   obtenerPosts,
+  obtenerFeedPosts,
+  obtenerComentariosPost,
   crearPost,
   toggleLikePost,
   comentarPost,
@@ -15,6 +17,8 @@ import upload from "../middlewares/upload.js";
 const router = express.Router();
 
 router.get("/posts", obtenerPosts);
+router.get("/posts/feed", obtenerFeedPosts);
+router.get("/posts/:id/comentarios", obtenerComentariosPost);
 router.post("/posts", verificarTokenJWT, crearPost);
 router.post("/posts/upload-media", verificarTokenJWT, (req, res, next) => {
   upload.single("media")(req, res, (err) => {

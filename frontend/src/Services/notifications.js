@@ -1,5 +1,5 @@
 import { getEventNotifications } from "./events";
-import { getGroupInvites } from "./groups";
+import { getGroupInvites, getGroupModerationNotifications } from "./groups";
 import {
   getFriendNotifications,
   getMatchNotifications,
@@ -10,6 +10,7 @@ import { getAdminWorkflowNotifications } from "./admin";
 const ACTIVE_TYPES = new Set([
   "friend_request",
   "group_invite",
+  "group_moderation",
   "event_reminder",
   "moderation_alert",
   "match_like",
@@ -40,12 +41,13 @@ export const fetchAllNotifications = async () => {
   const adminNotificationsRequest = localStorage.getItem("rol") === "administrador"
     ? getAdminWorkflowNotifications().catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
-  const [friendsRes, eventsRes, moderationRes, matchRes, groupInvitesRes, adminRes] = await Promise.all([
+  const [friendsRes, eventsRes, moderationRes, matchRes, groupInvitesRes, groupModerationRes, adminRes] = await Promise.all([
     getFriendNotifications().catch(() => ({ data: [] })),
     getEventNotifications().catch(() => ({ data: [] })),
     getModerationNotifications().catch(() => ({ data: [] })),
     getMatchNotifications().catch(() => ({ data: [] })),
     getGroupInvites().catch(() => ({ data: [] })),
+    getGroupModerationNotifications().catch(() => ({ data: [] })),
     adminNotificationsRequest,
   ]);
 
@@ -55,6 +57,7 @@ export const fetchAllNotifications = async () => {
     ...asList(moderationRes?.data),
     ...asList(matchRes?.data),
     ...asList(groupInvitesRes?.data),
+    ...asList(groupModerationRes?.data),
     ...asList(adminRes?.data),
   ]
     .filter(isActiveNotification)

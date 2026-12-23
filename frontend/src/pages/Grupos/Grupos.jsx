@@ -666,7 +666,10 @@ const Grupos = () => {
                                 <p className="grupo-active-meta"><FaGlobeAmericas /> Grupo Público · <b>{grupoData.miembrosArray?.length || 1} miembros</b></p>
                             </div>
                             <div className="fb-header-btns">
-                                {puedeGestionarArchivo ? (
+                                {puedeGestionarArchivo && (
+                                    !grupoData.archivado ||
+                                    (grupoData.desactivadoPorAdmin ? esAdminGlobal : esCreadorGrupo)
+                                ) ? (
                                     <button
                                         className="btn-fb-gray"
                                         type="button"
@@ -718,7 +721,7 @@ const Grupos = () => {
                                 <button onClick={handlePublicar} disabled={loading} className="btn-send-fb">Publicar</button>
                                 <input type="file" ref={postFotoRef} style={{display: 'none'}} accept="image/*" onChange={(e) => handleImagePreview(e, 'post')} />
                             </div>
-                        </div> : grupoData.archivado ? <p className="archived-group-note">Esta comunidad está archivada y no es visible públicamente. Solo el creador o un administrador puede activarla.</p> : (
+                        </div> : grupoData.archivado ? <p className="archived-group-note">{grupoData.desactivadoPorAdmin ? "Esta comunidad fue desactivada por administración por infringir las normas. Solo administración puede reactivarla." : "Esta comunidad está archivada y no es visible públicamente. Solo el creador o un administrador puede activarla."}</p> : (
                             <div className="fb-card-white grupo-readonly-note">
                                 <p>Solo los miembros pueden publicar o comentar. Puedes ver las publicaciones mientras esperas la aprobación del creador.</p>
                             </div>

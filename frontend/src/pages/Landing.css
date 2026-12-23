@@ -1,0 +1,43 @@
+[data-aos="fade-down"] {
+  animation: landing-fade-down 800ms cubic-bezier(0.25, 0.1, 0.25, 1) both;
+}
+
+[data-aos="zoom-in"] {
+  animation: landing-zoom-in 1500ms cubic-bezier(0.25, 0.1, 0.25, 1) both;
+}
+
+[data-aos="flip-left"] {
+  animation: landing-flip-left 1500ms cubic-bezier(0.25, 0.1, 0.25, 1) both;
+  backface-visibility: hidden;
+}
+
+[data-aos="fade-down"][data-aos-duration="1000"] {
+  animation-duration: 1000ms;
+}
+
+[data-aos="fade-down"][data-aos-duration="1500"] {
+  animation-duration: 1500ms;
+}
+
+@keyframes landing-fade-down {
+  from { opacity: 0; transform: translate3d(0, -24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes landing-zoom-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes landing-flip-left {
+  from { opacity: 0; transform: perspective(2500px) rotateY(-35deg); }
+  to { opacity: 1; transform: perspective(2500px) rotateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-aos="fade-down"],
+  [data-aos="zoom-in"],
+  [data-aos="flip-left"] {
+    animation: none;
+  }
+}

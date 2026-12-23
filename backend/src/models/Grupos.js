@@ -29,6 +29,9 @@ const GrupoSchema = new mongoose.Schema({
     archivado: { type: Boolean, default: false, index: true },
     archivadoAt: { type: Date, default: null },
     archivadoPor: { type: String, default: "" },
+    desactivadoPorAdmin: { type: Boolean, default: false, index: true },
+    notificacionModeracionAdmin: { type: String, default: "" },
+    moderacionAdminAt: { type: Date, default: null },
     miembrosArray: { type: [String], default: [] },
     solicitudesIngreso: [{
         correoInstitucional: { type: String, required: true },

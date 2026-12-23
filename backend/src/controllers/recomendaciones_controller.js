@@ -34,19 +34,29 @@ export const obtenerRecomendaciones = async (req, res) => {
       Grupo.find({ archivado: { $ne: true } })
         .select("nombre imagen descripcion miembrosArray creadorEmail tags createdAt")
         .sort({ createdAt: -1 })
-        .limit(250)
+        .limit(100)
         .lean(),
       universidad
         ? Evento.find({ universidad, fechaHora: { $gte: new Date() } })
             .populate("creador", "_id nombre avatar")
             .sort({ fechaHora: 1 })
+            .limit(60)
             .lean()
         : Promise.resolve([]),
-      Post.find({ "moderation.status": { $ne: "disabled" } })
-        .populate("usuario", "_id nombre avatar")
-        .sort({ createdAt: -1 })
-        .limit(200)
-        .lean(),
+      Post.aggregate([
+        { $match: { "moderation.status": { $ne: "disabled" } } },
+        { $sort: { createdAt: -1, _id: -1 } },
+        { $limit: 80 },
+        { $project: {
+          usuario: 1,
+          texto: 1,
+          imagen: 1,
+          video: 1,
+          likes: 1,
+          createdAt: 1,
+          comentarios: { $slice: [{ $ifNull: ["$comentarios", []] }, -3] },
+        } },
+      ]).then((rows) => Post.populate(rows, { path: "usuario", select: "_id nombre avatar" })),
       Post.find({
         $or: [
           { usuario: user._id },
@@ -119,6 +129,10 @@ export const obtenerRecomendaciones = async (req, res) => {
       .filter((grupo) => !(grupo.miembrosArray || []).includes(email))
       .map((grupo) => {
         const semantic = score(`group:${toId(grupo._id)}`);
+        const ageDays = Math.max(0, (Date.now() - new Date(grupo.createdAt || Date.now()).getTime()) / 86400000);
+        const freshness = Math.max(0, 1 - ageDays / 90);
+        const relationship = grupo.creadorEmail === email ? 0.04 : 0;
+        const relevance = semantic.affinity * 0.9 + freshness * 0.06 + relationship;
         return {
           _id: grupo._id,
           nombre: grupo.nombre,
@@ -129,16 +143,21 @@ export const obtenerRecomendaciones = async (req, res) => {
           creadorEmail: grupo.creadorEmail,
           reasons: semantic.reasons,
           affinity: semantic.affinity,
+          rankingScore: relevance,
         };
       })
       .filter((grupo) => grupo.reasons.length > 0 && grupo.affinity >= MIN_RECOMMENDATION_AFFINITY)
-      .sort((a, b) => b.affinity - a.affinity || b.miembrosCount - a.miembrosCount);
+      .sort((a, b) => b.rankingScore - a.rankingScore || b.miembrosCount - a.miembrosCount);
 
     const scoredEventos = eventos
       .filter((evento) => !evento.cancelado && !evento.cancelled && !evento.cancelledAt &&
         !(evento.asistentes || []).some((id) => toId(id) === meId))
       .map((evento) => {
         const semantic = score(`event:${toId(evento._id)}`);
+        const daysUntil = Math.max(0, (new Date(evento.fechaHora).getTime() - Date.now()) / 86400000);
+        const freshness = Math.max(0, 1 - daysUntil / 60);
+        const relationship = toId(evento.creador?._id) === meId ? 0.04 : 0;
+        const relevance = semantic.affinity * 0.9 + freshness * 0.06 + relationship;
         return {
           _id: evento._id,
           nombreEvento: evento.nombreEvento,
@@ -151,15 +170,20 @@ export const obtenerRecomendaciones = async (req, res) => {
           asistentesCount: (evento.asistentes || []).length,
           reasons: semantic.reasons,
           affinity: semantic.affinity,
+          rankingScore: relevance,
         };
       })
       .filter((evento) => evento.reasons.length > 0 && evento.affinity >= MIN_RECOMMENDATION_AFFINITY)
-      .sort((a, b) => b.affinity - a.affinity || new Date(a.fechaHora) - new Date(b.fechaHora));
+      .sort((a, b) => b.rankingScore - a.rankingScore || new Date(a.fechaHora) - new Date(b.fechaHora));
 
     const scoredPosts = publicaciones
       .filter((post) => toId(post.usuario?._id) !== meId)
       .map((post) => {
         const semantic = score(`post:${toId(post._id)}`);
+        const ageDays = Math.max(0, (Date.now() - new Date(post.createdAt || Date.now()).getTime()) / 86400000);
+        const freshness = Math.max(0, 1 - ageDays / 14);
+        const engagement = Math.min(1, ((post.likes || 0) + (post.comentarios || []).length) / 20);
+        const relevance = semantic.affinity * 0.86 + freshness * 0.1 + engagement * 0.04;
         return {
           _id: post._id,
           texto: post.texto || "",
@@ -171,10 +195,11 @@ export const obtenerRecomendaciones = async (req, res) => {
           createdAt: post.createdAt,
           reasons: semantic.reasons,
           affinity: semantic.affinity,
+          rankingScore: relevance,
         };
       })
       .filter((post) => post.reasons.length > 0 && post.affinity >= MIN_RECOMMENDATION_AFFINITY)
-      .sort((a, b) => b.affinity - a.affinity || new Date(b.createdAt) - new Date(a.createdAt));
+      .sort((a, b) => b.rankingScore - a.rankingScore || new Date(b.createdAt) - new Date(a.createdAt));
 
     res.json({
       intereses: explicit,

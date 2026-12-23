@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { FaBan, FaCheck } from "react-icons/fa";
 import AdminPagination from "../../components/AdminPagination";
+import ConfirmActionModal from "../../components/ConfirmActionModal";
+import { disableGroupForModeration } from "../../Services/admin";
+import { setGroupArchived } from "../../Services/groups";
 import "./Gautomatizacion.css";
 
 const PAGE_SIZE = 6;
@@ -10,6 +14,10 @@ const Gautomatizacion = () => {
     const [error, setError] = useState("");
     const [generado, setGenerado] = useState(false);
     const [page, setPage] = useState(1);
+    const [grupoPendiente, setGrupoPendiente] = useState(null);
+    const [accionPendiente, setAccionPendiente] = useState("desactivar");
+    const [desactivando, setDesactivando] = useState(false);
+    const [mensaje, setMensaje] = useState("");
 
     const solicitarAutomatizacion = async () => {
         const token = localStorage.getItem("token");
@@ -63,6 +71,37 @@ const Gautomatizacion = () => {
     useEffect(() => setPage((current) => Math.min(current, totalPages)), [totalPages]);
     const reportePagina = reporte.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+    const confirmarAccionComunidad = async () => {
+        if (!grupoPendiente?.grupoId || desactivando) return;
+        setDesactivando(true);
+        setError("");
+        setMensaje("");
+        try {
+            if (accionPendiente === "desactivar") {
+                await disableGroupForModeration(grupoPendiente.grupoId);
+            } else {
+                await setGroupArchived(grupoPendiente.grupoId, false);
+            }
+            setReporte((current) => current.map((grupo) =>
+                grupo.grupoId === grupoPendiente.grupoId
+                    ? {
+                        ...grupo,
+                        archivado: accionPendiente === "desactivar",
+                        desactivadoPorAdmin: accionPendiente === "desactivar",
+                    }
+                    : grupo
+            ));
+            setMensaje(accionPendiente === "desactivar"
+                ? `“${grupoPendiente.grupo}” fue desactivada y su creador recibirá una notificación.`
+                : `“${grupoPendiente.grupo}” fue activada y ya está disponible nuevamente.`);
+            setGrupoPendiente(null);
+        } catch (err) {
+            setError(err?.response?.data?.message || "No se pudo desactivar la comunidad.");
+        } finally {
+            setDesactivando(false);
+        }
+    };
+
     return (
         <section className="gauto-container">
             <header className="gauto-head">
@@ -83,6 +122,7 @@ const Gautomatizacion = () => {
             </header>
 
             {error ? <p className="gauto-error">{error}</p> : null}
+            {mensaje ? <p className="gauto-success" role="status">{mensaje}</p> : null}
 
             {generado && reporte.length ? (
                 <div className="gauto-summary">
@@ -117,7 +157,7 @@ const Gautomatizacion = () => {
 
             <div className="gauto-grid">
                 {reportePagina.map((g, index) => (
-                    <article className="gauto-card" key={`${g.grupo}-${index}`}>
+                    <article className="gauto-card" key={g.grupoId || `${g.grupo}-${index}`}>
                         <h3>{g.grupo || "Grupo"}</h3>
                         <dl className="gauto-rows">
                             <div>
@@ -133,6 +173,38 @@ const Gautomatizacion = () => {
                                 <dd>{g.creadorEmail || "No disponible"}</dd>
                             </div>
                         </dl>
+                        {g.archivado && g.desactivadoPorAdmin ? (
+                            <div className="gauto-community-action">
+                                <span className="gauto-status gauto-status-disabled">Desactivada por administración</span>
+                                <button
+                                    className="gauto-icon-action gauto-enable-btn"
+                                    type="button"
+                                    title="Activar comunidad"
+                                    aria-label={`Activar comunidad ${g.grupo}`}
+                                    onClick={() => {
+                                        setAccionPendiente("activar");
+                                        setGrupoPendiente(g);
+                                    }}
+                                >
+                                    <FaCheck aria-hidden="true" />
+                                </button>
+                            </div>
+                        ) : g.archivado ? (
+                            <span className="gauto-status">Archivada por su creador</span>
+                        ) : (
+                            <button
+                                className="gauto-icon-action gauto-disable-btn"
+                                type="button"
+                                title="Desactivar comunidad"
+                                aria-label={`Desactivar comunidad ${g.grupo}`}
+                                onClick={() => {
+                                    setAccionPendiente("desactivar");
+                                    setGrupoPendiente(g);
+                                }}
+                            >
+                                <FaBan aria-hidden="true" />
+                            </button>
+                        )}
                     </article>
                 ))}
             </div>
@@ -144,6 +216,21 @@ const Gautomatizacion = () => {
                     onPageChange={setPage}
                     itemLabel="comunidades"
                     ariaLabel="Paginación del reporte de automatización"
+                />
+            ) : null}
+
+            {grupoPendiente ? (
+                <ConfirmActionModal
+                    title={accionPendiente === "desactivar" ? "Desactivar comunidad" : "Activar comunidad"}
+                    description={accionPendiente === "desactivar"
+                        ? `¿Quieres desactivar “${grupoPendiente.grupo}” por infringir las normas? Se ocultará del listado y su creador recibirá una notificación.`
+                        : `¿Quieres activar “${grupoPendiente.grupo}”? Volverá a estar disponible para sus miembros.`}
+                    icon={accionPendiente === "desactivar" ? "⛔" : "✅"}
+                    confirmLabel={accionPendiente === "desactivar" ? "Desactivar comunidad" : "Activar comunidad"}
+                    destructive={accionPendiente === "desactivar"}
+                    busy={desactivando}
+                    onCancel={() => setGrupoPendiente(null)}
+                    onConfirm={confirmarAccionComunidad}
                 />
             ) : null}
         </section>

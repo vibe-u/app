@@ -1,7 +1,7 @@
 import { Routes, Route, BrowserRouter, Navigate } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
 
-import Landing from "./pages/Landing";
+const Landing = lazy(() => import("./pages/Landing"));
 const Register = lazy(() => import("./pages/register/Register"));
 const Login = lazy(() => import("./pages/login/Login"));
 const Contacto = lazy(() => import("./pages/contacto/Contacto"));
@@ -32,10 +32,10 @@ const Bitacora = lazy(() => import("./pages/Bitacora/Bitacora.jsx"));
 const Gsolicitudes = lazy(() => import("./pages/Gsolicitudes/Gsolicitudes.jsx"));
 
 import PublicRoute from "./routes/PublicRouter.jsx";
-import PrivateRoute from "./routes/PrivateRouter.jsx";
 import MobileOnlyRoute from "./routes/MobileOnlyRoute.jsx";
 import AdminRoute from "./routes/AdminRoute.jsx";
-import AdminLayout from "./routes/AdminLayout.jsx";
+const PrivateRoute = lazy(() => import("./routes/PrivateRouter.jsx"));
+const AdminLayout = lazy(() => import("./routes/AdminLayout.jsx"));
 
 import storeProfile from "./context/storeProfile";
 import storeAuth from "./context/storeAuth";
@@ -63,36 +63,12 @@ function App() {
   }, [token, tokenFromStore, setToken, profile, clearToken]);
 
   useEffect(() => {
-    let cancelled = false;
-    let idleCallbackId;
-    let timeoutId;
-
-    const initializeAnimations = async () => {
-      await import("aos/dist/aos.css");
-      const { default: AOS } = await import("aos");
-      if (!cancelled) AOS.init({ once: true, duration: 800 });
-    };
-
-    if ("requestIdleCallback" in window) {
-      idleCallbackId = window.requestIdleCallback(initializeAnimations, { timeout: 1500 });
-    } else {
-      timeoutId = window.setTimeout(initializeAnimations, 200);
-    }
-
-    return () => {
-      cancelled = true;
-      if (idleCallbackId !== undefined) window.cancelIdleCallback?.(idleCallbackId);
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-    };
-  }, []);
-
-  useEffect(() => {
     applyTheme(getInitialTheme());
   }, []);
 
   return (
     <BrowserRouter>
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="route-loading" role="status">Cargando…</div>}>
       <Routes>
         <Route element={<PublicRoute />}>
           <Route path="/" element={<Landing />} />

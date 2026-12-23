@@ -21,10 +21,12 @@ const Recommendations = ({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantRequested, setAssistantRequested] = useState(false);
   const assistantTriggerRef = useRef(null);
   const assistantCloseRef = useRef(null);
 
   useEffect(() => {
+    if (variant === "hub" && !assistantRequested) return undefined;
     let cancelled = false;
     const load = async () => {
       try {
@@ -45,7 +47,7 @@ const Recommendations = ({
     return () => {
       cancelled = true;
     };
-  }, [reloadToken]);
+  }, [assistantRequested, reloadToken, variant]);
 
   useEffect(() => {
     if (variant !== "hub" || !assistantOpen) return undefined;
@@ -122,7 +124,10 @@ const Recommendations = ({
           aria-label="Abrir sugerencias para ti"
           aria-haspopup="dialog"
           aria-expanded={assistantOpen}
-          onClick={() => setAssistantOpen(true)}
+          onClick={() => {
+            setAssistantRequested(true);
+            setAssistantOpen(true);
+          }}
         >
           <span className="recs-assistant-tooltip" role="tooltip">Sugerencias para ti</span>
           <AssistantMascot />

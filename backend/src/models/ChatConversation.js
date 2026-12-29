@@ -44,6 +44,9 @@ chatConversationSchema.pre("validate", function (next) {
   next();
 });
 
-chatConversationSchema.index({ participants: 1 });
+// Supports the conversation list query: participant lookup followed by most
+// recently active conversations. The participants-only index was redundant
+// because it is the prefix of this compound index.
+chatConversationSchema.index({ participants: 1, lastMessageAt: -1, updatedAt: -1 });
 
 export default mongoose.model("ChatConversation", chatConversationSchema);

@@ -31,6 +31,10 @@ import {
 } from "../controllers/friend_controller.js";
 import fetch from "node-fetch";
 import { toPublicUploadUrl } from "../utils/mediaUrl.js";
+import {
+    createEmailVerificationToken,
+    hashEmailVerificationToken,
+} from "../utils/emailVerificationToken.js";
 
 const router = express.Router();
 const FRASE_CACHE_MS = 10 * 60 * 1000;
@@ -48,6 +52,19 @@ const FRASES_FALLBACK_ES = [
 
 const getRandomFallback = () =>
     FRASES_FALLBACK_ES[Math.floor(Math.random() * FRASES_FALLBACK_ES.length)];
+
+const findLegacyPendingVerification = async (token) => {
+    try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+        return Usuario.findOne({
+            _id: payload.id,
+            token,
+            confirmEmail: false,
+        }).select("_id");
+    } catch {
+        return null;
+    }
+};
 
 const fetchJsonWithTimeout = async (url, timeoutMs = 4000) => {
     const controller = new AbortController();
@@ -126,16 +143,17 @@ router.post("/register", domainCheck, async (req, res) => {
             rol: "estudiante"
         });
 
-        const token = jwt.sign(
-            { id: nuevoUsuario._id },
-            process.env.JWT_SECRET,
-            { expiresIn: "1h" }
-        );
-
-        nuevoUsuario.token = token;
+        const verification = createEmailVerificationToken();
+        nuevoUsuario.emailVerificationTokenHash = verification.tokenHash;
+        nuevoUsuario.emailVerificationExpiresAt = verification.expiresAt;
         await nuevoUsuario.save();
 
-        void sendMailToRegister(correoInstitucional, token);
+        const mailResult = await sendMailToRegister(correoInstitucional, verification.token);
+        if (!mailResult) {
+            return res.status(503).json({
+                msg: "Tu cuenta quedó registrada, pero no se pudo enviar el correo. Ve a Iniciar sesión y usa Reenviar confirmación.",
+            });
+        }
 
         res.status(201).json({
             msg: "Usuario registrado correctamente. Revisa tu correo para confirmar tu cuenta."
@@ -152,18 +170,18 @@ router.post("/register", domainCheck, async (req, res) => {
 router.get("/confirmar/:token", async (req, res) => {
   try {
     const { token } = req.params;
-
-    const usuario = await Usuario.findOne({ token });
+    const tokenHash = hashEmailVerificationToken(token);
+    let usuario = await Usuario.findOne({
+      emailVerificationTokenHash: tokenHash,
+      emailVerificationExpiresAt: { $gt: new Date() },
+      confirmEmail: false,
+    }).select("_id");
+    if (!usuario) usuario = await findLegacyPendingVerification(token);
 
     if (!usuario) {
       return res.status(400).json({ msg: "Token inválido o expirado" });
     }
-
-    usuario.token = null;
-    usuario.confirmEmail = true;
-    await usuario.save({ validateModifiedOnly: true });
-
-    res.json({ msg: "Cuenta confirmada correctamente" });
+    return res.json({ msg: "Enlace válido. Pulsa el botón para confirmar tu correo." });
 
   } catch (error) {
     console.error("ERROR EN CONFIRMAR:", error);
@@ -171,36 +189,77 @@ router.get("/confirmar/:token", async (req, res) => {
   }
 });
 
+router.post("/confirmar/:token", async (req, res) => {
+    try {
+        const tokenHash = hashEmailVerificationToken(req.params.token);
+        let usuario = await Usuario.findOneAndUpdate(
+            {
+                emailVerificationTokenHash: tokenHash,
+                emailVerificationExpiresAt: { $gt: new Date() },
+                confirmEmail: false,
+            },
+            {
+                $set: { confirmEmail: true },
+                $unset: {
+                    emailVerificationTokenHash: 1,
+                    emailVerificationExpiresAt: 1,
+                },
+            },
+            { new: true, projection: { _id: 1 } }
+        );
+        if (!usuario) {
+            try {
+                const payload = jwt.verify(req.params.token, process.env.JWT_SECRET);
+                usuario = await Usuario.findOneAndUpdate(
+                    { _id: payload.id, token: req.params.token, confirmEmail: false },
+                    {
+                        $set: { confirmEmail: true },
+                        $unset: { token: 1 },
+                    },
+                    { projection: { _id: 1 } }
+                );
+            } catch {
+                usuario = null;
+            }
+        }
+        if (!usuario) return res.status(400).json({ msg: "Token inválido, expirado o ya utilizado." });
+        return res.json({ msg: "Cuenta confirmada correctamente." });
+    } catch (error) {
+        console.error("ERROR EN CONFIRMAR:", error);
+        return res.status(500).json({ msg: "No se pudo confirmar la cuenta." });
+    }
+});
+
 /* ---------------------------------------------------
    REENVIAR CONFIRMACION
 ---------------------------------------------------- */
 router.post("/reenviar-confirmacion", async (req, res) => {
     try {
-        const { correoInstitucional } = req.body;
+        const correoInstitucional = String(req.body?.correoInstitucional || "").trim().toLowerCase();
 
         if (!correoInstitucional) {
             return res.status(400).json({ msg: "El correo es obligatorio" });
         }
 
         const usuario = await Usuario.findOne({ correoInstitucional });
-        if (!usuario) {
-            return res.status(404).json({ msg: "Usuario no encontrado" });
+        if (!usuario || usuario.confirmEmail) {
+            return res.status(200).json({
+                msg: "Si la cuenta existe y necesita confirmación, enviaremos un nuevo enlace.",
+            });
         }
 
-        if (usuario.confirmEmail) {
-            return res.status(400).json({ msg: "La cuenta ya esta confirmada" });
-        }
-
-        const token = jwt.sign(
-            { id: usuario._id },
-            process.env.JWT_SECRET,
-            { expiresIn: "1h" }
-        );
-
-        usuario.token = token;
+        const verification = createEmailVerificationToken();
+        usuario.token = null;
+        usuario.emailVerificationTokenHash = verification.tokenHash;
+        usuario.emailVerificationExpiresAt = verification.expiresAt;
         await usuario.save({ validateModifiedOnly: true });
 
-        void sendMailToRegister(correoInstitucional, token);
+        const mailResult = await sendMailToRegister(correoInstitucional, verification.token);
+        if (!mailResult) {
+            return res.status(503).json({
+                msg: "No se pudo enviar el correo de confirmación. Inténtalo de nuevo más tarde.",
+            });
+        }
 
         res.json({ msg: "Correo de confirmacion reenviado correctamente" });
     } catch (error) {

@@ -26,6 +26,8 @@ const usuarioSchema = new mongoose.Schema({
   motivoSuspension: { type: String, default: "" },
   suspendidoAt: { type: Date, default: null },
   token: { type: String, default: null },
+  emailVerificationTokenHash: { type: String, default: null, select: false },
+  emailVerificationExpiresAt: { type: Date, default: null, select: false },
   confirmEmail: { type: Boolean, default: false },
   resetToken: { type: String, default: null },
   resetTokenExpire: { type: Date, default: null },

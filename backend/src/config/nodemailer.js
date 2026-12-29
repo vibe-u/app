@@ -148,7 +148,7 @@ const sendMailToRegister = async (userMail, token) => {
     message: "Gracias por crear tu cuenta. Confirma tu correo institucional para completar el registro y empezar a conectar con tu comunidad universitaria.",
     actionLabel: "Confirmar mi correo",
     actionUrl: urlConfirm,
-    note: "Este enlace confirma que tienes acceso a este correo y permite activar tu cuenta.",
+    note: "Este enlace vence en 24 horas. Al abrirlo podrás revisar la solicitud y confirmar tu correo con el botón de la página.",
   });
 
   return sendMail(userMail, "Confirma tu correo y únete a Vibe-U", html);

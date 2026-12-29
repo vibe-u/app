@@ -15,12 +15,12 @@ import {
   FaUser,
 } from "react-icons/fa";
 import "./ActualizarInfo.css";
-import { resolveAvatarUrl } from "../utils/mediaUrl";
-import InterestChips from "../components/interests/InterestChips";
-import { sanitizeInterests } from "../utils/interests";
+import { resolveAvatarUrl } from "../../utils/mediaUrl";
+import InterestChips from "../../components/interests/InterestChips";
+import { sanitizeInterests } from "../../utils/interests";
 
 // ➡️ Ruta correcta de tu AvatarCropperModal
-import AvatarCropperModal from "../components/Avatar/AvatarCropperModal.jsx";
+import AvatarCropperModal from "../../components/Avatar/AvatarCropperModal.jsx";
 
 const ActualizarInfo = ({ onClose, onSaved, onSuccess, showToastContainer = true }) => {
   const navigate = useNavigate();

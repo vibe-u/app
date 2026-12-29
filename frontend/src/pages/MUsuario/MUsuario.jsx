@@ -10,7 +10,7 @@ import { applyTheme, DARK_THEME, getCurrentTheme, LIGHT_THEME } from "../../util
 import storeAuth from "../../context/storeAuth";
 import AccountDeletionRequest from "../dashboard/views/AccountDeletionRequest";
 import clearAuthLocalStorage from "../../utils/clearAuthLocalStorage";
-import ActualizarInfo from "../../Actualizacion/ActualizarInfo";
+import ActualizarInfo from "../actualizar-info/ActualizarInfo";
 
 const MUsuario = () => {
   const fileInputRef = useRef(null);

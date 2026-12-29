@@ -6,7 +6,7 @@ import { PostCard } from "../UserDashboard";
 import { resolveAvatarUrl } from "../../../utils/mediaUrl";
 import { INTEREST_CATALOG, sanitizeInterests } from "../../../utils/interests";
 import { getSavedPosts, toggleSavedGroupPost } from "../../../Services/users";
-import ActualizarInfo from "../../../Actualizacion/ActualizarInfo";
+import ActualizarInfo from "../../actualizar-info/ActualizarInfo";
 
 const ProfileView = () => {
   const navigate = useNavigate();

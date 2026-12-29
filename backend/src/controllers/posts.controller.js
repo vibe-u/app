@@ -1,5 +1,6 @@
 import Post from "../models/Post.js";
 import mongoose from "mongoose";
+import Usuario from "../models/Usuario.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -59,8 +60,27 @@ export const obtenerFeedPosts = async (req, res) => {
       { $match: match },
       { $sort: { createdAt: -1, _id: -1 } },
       { $limit: limit + 1 },
+      {
+        $lookup: {
+          from: Usuario.collection.name,
+          localField: "usuario",
+          foreignField: "_id",
+          as: "usuarioData",
+        },
+      },
       { $project: {
-        usuario: 1,
+        usuario: {
+          $cond: [
+            { $gt: [{ $size: "$usuarioData" }, 0] },
+            {
+              _id: { $arrayElemAt: ["$usuarioData._id", 0] },
+              nombre: { $arrayElemAt: ["$usuarioData.nombre", 0] },
+              avatar: { $arrayElemAt: ["$usuarioData.avatar", 0] },
+              correoInstitucional: { $arrayElemAt: ["$usuarioData.correoInstitucional", 0] },
+            },
+            null,
+          ],
+        },
         texto: 1,
         imagen: 1,
         video: 1,
@@ -73,7 +93,6 @@ export const obtenerFeedPosts = async (req, res) => {
     ]);
     const hasMore = rows.length > limit;
     const page = rows.slice(0, limit);
-    await Post.populate(page, { path: "usuario", select: "nombre avatar correoInstitucional" });
     const items = page.map((post) => mapPostMediaToPublicUrl(req, post));
     const last = page[page.length - 1];
     res.json({

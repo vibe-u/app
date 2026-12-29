@@ -7,6 +7,10 @@ import { fileURLToPath } from "url";
 import { mapAvatarToPublicUrl, extractStoredFilename, toPublicUploadUrl } from "../utils/mediaUrl.js";
 import { sanitizeInterests } from "../utils/interests.js";
 import { registerAdminAction } from "../utils/adminAudit.js";
+import {
+    createEmailVerificationToken,
+    hashEmailVerificationToken,
+} from "../utils/emailVerificationToken.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -43,10 +47,13 @@ const saveAvatarIfBase64 = (avatar, userId) => {
 ========================================= */
 const registro = async (req, res) => {
     try {
-        const { correoInstitucional, password } = req.body;
-
-        if (Object.values(req.body).includes("")) {
+        const { nombre, password } = req.body;
+        const correoInstitucional = String(req.body?.correoInstitucional || "").trim().toLowerCase();
+        if (!nombre || !correoInstitucional || !password) {
             return res.status(400).json({ msg: "Debes llenar todos los campos." });
+        }
+        if (!/^[^\s@]+@epn\.edu\.ec$/i.test(correoInstitucional)) {
+            return res.status(400).json({ msg: "Usa tu correo institucional @epn.edu.ec." });
         }
 
         const existe = await Usuario.findOne({ correoInstitucional });
@@ -54,13 +61,17 @@ const registro = async (req, res) => {
             return res.status(400).json({ msg: "El correo institucional ya está registrado." });
         }
 
-        const nuevoUsuario = new Usuario(req.body);
+        const nuevoUsuario = new Usuario({ nombre, correoInstitucional, rol: "estudiante" });
         nuevoUsuario.password = await nuevoUsuario.encryptPassword(password);
-        const token = nuevoUsuario.createToken();
-        nuevoUsuario.token = token;
+        const verification = createEmailVerificationToken();
+        nuevoUsuario.emailVerificationTokenHash = verification.tokenHash;
+        nuevoUsuario.emailVerificationExpiresAt = verification.expiresAt;
 
         await nuevoUsuario.save();
-        void sendMailToRegister(correoInstitucional, token);
+        const mailResult = await sendMailToRegister(correoInstitucional, verification.token);
+        if (!mailResult) {
+            return res.status(503).json({ msg: "La cuenta quedó registrada, pero no se pudo enviar el correo. Solicita un reenvío desde Iniciar sesión." });
+        }
 
         res.status(200).json({ msg: "Revisa tu correo institucional para confirmar tu cuenta." });
     } catch (error) {
@@ -74,14 +85,14 @@ const registro = async (req, res) => {
 const confirmarMail = async (req, res) => {
     try {
         const { token } = req.params;
-        const usuarioBDD = await Usuario.findOne({ token });
+        const tokenHash = hashEmailVerificationToken(token);
+        const usuarioBDD = await Usuario.findOne({
+            emailVerificationTokenHash: tokenHash,
+            emailVerificationExpiresAt: { $gt: new Date() },
+            confirmEmail: false,
+        }).select("_id");
         if (!usuarioBDD) return res.redirect(`${process.env.URL_FRONTEND}/confirmar/error`);
-
-        usuarioBDD.token = null;
-        usuarioBDD.confirmEmail = true;
-        await usuarioBDD.save({ validateModifiedOnly: true });
-
-        return res.redirect(`${process.env.URL_FRONTEND}/confirmar/exito`);
+        return res.redirect(`${process.env.URL_FRONTEND}/confirmar/${encodeURIComponent(token)}`);
     } catch {
         return res.redirect(`${process.env.URL_FRONTEND}/confirmar/error`);
     }
@@ -97,7 +108,8 @@ const recuperarPassword = async (req, res) => {
         if (!usuarioBDD) return res.status(404).json({ msg: "El usuario no registrado" });
 
         const token = usuarioBDD.createToken();
-        usuarioBDD.token = token;
+        usuarioBDD.resetToken = token;
+        usuarioBDD.resetTokenExpire = new Date(Date.now() + 15 * 60 * 1000);
         await usuarioBDD.save({ validateModifiedOnly: true });
 
         void sendMailToRecoveryPassword(correoInstitucional, token);
@@ -110,7 +122,10 @@ const recuperarPassword = async (req, res) => {
 const comprobarTokenPassword = async (req, res) => {
     try {
         const { token } = req.params;
-        const usuarioBDD = await Usuario.findOne({ token });
+        const usuarioBDD = await Usuario.findOne({
+            resetToken: token,
+            resetTokenExpire: { $gt: new Date() },
+        });
         if (!usuarioBDD) return res.status(404).json({ msg: "Token inválido" });
         res.status(200).json({ msg: "Token confirmado" });
     } catch (error) {
@@ -125,11 +140,15 @@ const crearNuevoPassword = async (req, res) => {
 
         if (password !== confirmpassword) return res.status(400).json({ msg: "No coinciden" });
 
-        const usuarioBDD = await Usuario.findOne({ token });
+        const usuarioBDD = await Usuario.findOne({
+            resetToken: token,
+            resetTokenExpire: { $gt: new Date() },
+        });
         if (!usuarioBDD) return res.status(404).json({ msg: "Token inválido" });
 
         usuarioBDD.password = await usuarioBDD.encryptPassword(password);
-        usuarioBDD.token = null;
+        usuarioBDD.resetToken = null;
+        usuarioBDD.resetTokenExpire = null;
         await usuarioBDD.save({ validateModifiedOnly: true });
 
         res.status(200).json({ msg: "Contraseña actualizada" });

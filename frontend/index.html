@@ -12,8 +12,18 @@
     <meta name="apple-mobile-web-app-title" content="Vibe-U" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="describedby" href="/llms.txt" />
-    <link rel="preload" as="image" href="/images/header-hero-mobile.webp" fetchpriority="high" media="(max-width: 1080px)" />
-    <link rel="preload" as="image" href="/images/header-hero.webp" fetchpriority="high" media="(min-width: 1081px)" />
+    <script>
+      if (window.location.pathname === "/") {
+        const heroPreload = document.createElement("link");
+        heroPreload.rel = "preload";
+        heroPreload.as = "image";
+        heroPreload.fetchPriority = "high";
+        heroPreload.href = window.matchMedia("(max-width: 1080px)").matches
+          ? "/images/header-hero-mobile.webp"
+          : "/images/header-hero.webp";
+        document.head.appendChild(heroPreload);
+      }
+    </script>
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="icon" href="/logo-vibe-u.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

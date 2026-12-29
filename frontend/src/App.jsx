@@ -22,7 +22,7 @@ const NotificationsView = lazy(() => import("./pages/dashboard/views/Notificatio
 const Perfil = lazy(() => import("./pages/perfil/Perfil"));
 const Matches = lazy(() => import("./pages/Matches/Matches"));
 const MUsuario = lazy(() => import("./pages/MUsuario/MUsuario"));
-const ActualizarInfo = lazy(() => import("./Actualizacion/ActualizarInfo.jsx"));
+const ActualizarInfo = lazy(() => import("./pages/actualizar-info/ActualizarInfo.jsx"));
 const ChangePasswordForm = lazy(() => import("./pages/Password/ActualizarPass.jsx"));
 const Grupos = lazy(() => import("./pages/Grupos/Grupos.jsx"));
 const Gusuario = lazy(() => import("./pages/gusuarios/Gusuarios.jsx"));

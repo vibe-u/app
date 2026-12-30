@@ -141,7 +141,7 @@ const ResetPassword = () => {
       <div style={styles.card}>
         <h2 style={styles.title}>Restablecer contraseña</h2>
         <p style={styles.subtitle}>
-          Ingresa tu nueva contraseña y confírmala
+          Ingresa tu nueva contraseña
         </p>
 
         <form onSubmit={handleSubmit(handleReset)}>

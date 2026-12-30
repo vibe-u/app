@@ -73,7 +73,7 @@ const registro = async (req, res) => {
             return res.status(503).json({ msg: "La cuenta quedó registrada, pero no se pudo enviar el correo. Solicita un reenvío desde Iniciar sesión." });
         }
 
-        res.status(200).json({ msg: "Revisa tu correo institucional para confirmar tu cuenta." });
+        res.status(200).json({ msg: "Revisa tu correo para confirmar tu cuenta." });
     } catch (error) {
         res.status(500).json({ msg: `❌ Error en el servidor: ${error.message}` });
     }

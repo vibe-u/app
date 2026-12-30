@@ -10,8 +10,8 @@ const {
   GMAIL_CLIENT_ID,
   GMAIL_CLIENT_SECRET,
   GMAIL_REFRESH_TOKEN,
-  GMAIL_REDIRECT_URI = "https://developers.google.com/oauthplayground",
-  SMTP_FROM_NAME = "Vibe-U",
+  GMAIL_REDIRECT_URI,
+  SMTP_FROM_NAME,
 } = process.env;
 
 const senderEmail = GMAIL_SENDER_EMAIL || USER_EMAIL;
@@ -51,36 +51,59 @@ const toBase64Url = (value) =>
     .replace(/\//g, "_")
     .replace(/=+$/g, "");
 
-const buildRawMessage = (to, subject, html) => {
+const toBase64Mime = (value) =>
+  Buffer.from(value, "utf8")
+    .toString("base64")
+    .match(/.{1,76}/g)
+    .join("\r\n");
+
+const maskEmail = (email) => {
+  const [localPart, domain] = String(email || "").split("@");
+  if (!localPart || !domain) return "destinatario-invalido";
+  return `${localPart.slice(0, 1)}***@${domain}`;
+};
+
+const buildRawMessage = (to, subject, html, text) => {
   const encodedSubject = `=?UTF-8?B?${Buffer.from(subject, "utf8").toString("base64")}?=`;
+  const boundary = `----VibeU-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const lines = [
     `From: \"${SMTP_FROM_NAME}\" <${senderEmail}>`,
     `To: ${to}`,
     `Subject: ${encodedSubject}`,
     "MIME-Version: 1.0",
-    "Content-Type: text/html; charset=UTF-8",
+    `Content-Type: multipart/alternative; boundary=\"${boundary}\"`,
     "",
-    html,
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    toBase64Mime(text),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    toBase64Mime(html),
+    `--${boundary}--`,
   ];
 
   return toBase64Url(lines.join("\r\n"));
 };
 
-const sendMail = async (to, subject, html) => {
+const sendMail = async (to, subject, html, text) => {
   if (!gmailClient) {
     console.warn(`Gmail API deshabilitada, no se envio correo a ${to}`);
     return null;
   }
 
   try {
-    const raw = buildRawMessage(to, subject, html);
+    const raw = buildRawMessage(to, subject, html, text);
     const response = await gmailClient.users.messages.send({
       userId: "me",
       requestBody: { raw },
     });
 
     const messageId = response?.data?.id || "sin-id";
-    console.log("Email enviado:", messageId);
+    console.log(`Gmail API acepto el correo para ${maskEmail(to)} (id: ${messageId})`);
     return response.data;
   } catch (error) {
     const message = error?.response?.data?.error?.message || error.message;
@@ -143,15 +166,23 @@ const sendMailToRegister = async (userMail, token) => {
 
   const urlConfirm = `${URL_FRONTEND}/confirmar/${token}`;
   const html = buildActionEmail({
-    preheader: "Confirma tu correo institucional para activar tu cuenta de Vibe-U.",
+    preheader: "Confirma tu correo para activar tu cuenta de Vibe-U.",
     title: "¡Te damos la bienvenida a Vibe-U!",
-    message: "Gracias por crear tu cuenta. Confirma tu correo institucional para completar el registro y empezar a conectar con tu comunidad universitaria.",
+    message: "Gracias por crear tu cuenta. Confirma tu correo para completar el registro y empezar a conectar con tu comunidad universitaria.",
     actionLabel: "Confirmar mi correo",
     actionUrl: urlConfirm,
     note: "Este enlace vence en 24 horas. Al abrirlo podrás revisar la solicitud y confirmar tu correo con el botón de la página.",
   });
 
-  return sendMail(userMail, "Confirma tu correo y únete a Vibe-U", html);
+  const text = [
+    "¡Te damos la bienvenida a Vibe-U!",
+    "Gracias por crear tu cuenta. Confirma tu correo para activar la cuenta:",
+    urlConfirm,
+    "Este enlace vence en 24 horas.",
+    "Si no creaste esta cuenta, ignora este mensaje.",
+  ].join("\n\n");
+
+  return sendMail(userMail, "Confirma tu correo y únete a Vibe-U", html, text);
 };
 
 const sendMailToRecoveryPassword = async (userMail, token) => {
@@ -167,7 +198,15 @@ const sendMailToRecoveryPassword = async (userMail, token) => {
     note: "Por seguridad, este enlace caduca en 15 minutos. Si no solicitaste el cambio, ignora este correo; tu contraseña actual seguirá igual.",
   });
 
-  return sendMail(userMail, "Restablece tu contraseña de Vibe-U", html);
+  const text = [
+    "Restablece tu contraseña de Vibe-U.",
+    "Usa este enlace para crear una nueva contraseña:",
+    urlRecovery,
+    "El enlace vence en 15 minutos.",
+    "Si no solicitaste el cambio, ignora este mensaje.",
+  ].join("\n\n");
+
+  return sendMail(userMail, "Restablece tu contraseña de Vibe-U", html, text);
 };
 
 export {

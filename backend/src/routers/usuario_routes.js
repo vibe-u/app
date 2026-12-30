@@ -124,12 +124,6 @@ router.post("/register", domainCheck, async (req, res) => {
         if (!nombre || !correoInstitucional || !password) {
             return res.status(400).json({ msg: "Todos los campos son obligatorios" });
         }
-        if (!/^[^\s@]+@epn\.edu\.ec$/i.test(correoInstitucional)) {
-            return res.status(400).json({
-                msg: "Correo inválido, debes usar un correo institucional @epn.edu.ec."
-            });
-        }
-
         const usuarioExistente = await Usuario.findOne({ correoInstitucional });
         if (usuarioExistente) {
             return res.status(400).json({ msg: "El correo ya está registrado" });
@@ -344,7 +338,12 @@ router.post("/olvide-password", async (req, res) => {
         usuario.resetTokenExpire = Date.now() + 15 * 60 * 1000;
         await usuario.save({ validateModifiedOnly: true });
 
-        void sendMailToRecoveryPassword(correoInstitucional, resetToken);
+        const mailResult = await sendMailToRecoveryPassword(correoInstitucional, resetToken);
+        if (!mailResult) {
+            return res.status(503).json({
+                msg: "No se pudo enviar el correo de recuperación. Inténtalo de nuevo más tarde.",
+            });
+        }
 
         res.json({ msg: "Hemos enviado un enlace para restablecer tu contraseña." });
 

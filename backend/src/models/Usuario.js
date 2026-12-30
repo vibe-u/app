@@ -19,7 +19,7 @@ const savedPostSchema = new mongoose.Schema(
 const usuarioSchema = new mongoose.Schema({
   nombre: { type: String, required: true },
   apellido: { type: String },
-  correoInstitucional: { type: String, required: true, unique: true, lowercase: true,trim: true, match: /@epn\.edu\.ec$/i },
+  correoInstitucional: { type: String, required: true, unique: true, lowercase: true, trim: true, match: /^[^\s@]+@epn\.edu\.ec$/i },
   password: { type: String, required: true },
   rol: { type: String, default: "estudiante" },
   suspendido: { type: Boolean, default: false },

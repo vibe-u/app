@@ -16,8 +16,13 @@ async function enviarCorreo() {
     <p>Este es un correo de prueba enviado con <b>Gmail API</b> desde Vibe-U.</p>
     <p>Si lo recibes, la integracion esta funcionando correctamente.</p>
   `;
+  const text = [
+    "Hola, Kyara!",
+    "Este es un correo de prueba enviado con Gmail API desde Vibe-U.",
+    "Si lo recibes, la integración está funcionando correctamente.",
+  ].join("\n\n");
 
-  const info = await sendMail(to, "Prueba Gmail API desde Vibe-U", html);
+  const info = await sendMail(to, "Prueba Gmail API desde Vibe-U", html, text);
   if (!info) {
     console.error("Error al enviar correo de prueba");
     process.exit(1);

@@ -96,7 +96,7 @@ const Register = () => {
                   required: "El correo es obligatorio",
                   pattern: {
                     value: /^[^\s@]+@epn\.edu\.ec$/i,
-                    message: "Correo inválido, debes usar un correo institucional @epn.edu.ec.",
+                    message: "Usa un correo institucional @epn.edu.ec.",
                   },
                 })}
               />
